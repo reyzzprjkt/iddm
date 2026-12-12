@@ -59,6 +59,10 @@ jobs:
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "ndk;27.0.12077973" "platforms;android-34" "build-tools;34.0.0"
+          # ${{ env.ANDROID_HOME }} is empty (env context excludes runner
+          # defaults); export NDK_HOME via GITHUB_ENV instead (CI run #4).
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
@@ -67,12 +71,12 @@ jobs:
           workspaces: ". -> target"
       - run: bun install --frozen-lockfile
       - name: Init Android project
-        env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
-        run: bun run tauri android init
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "NDK_HOME=$NDK_HOME"
+          test -d "$NDK_HOME"
+          bun run tauri android init
       - name: Build APK (arm64 + armv7 32-bit)
-        env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
         run: bun run tauri android build --apk --target aarch64 --target armv7
       - uses: actions/upload-artifact@v4
         with:
