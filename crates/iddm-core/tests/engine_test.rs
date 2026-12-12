@@ -88,7 +88,7 @@ fn serve(data: Vec<u8>, mode: Mode, filename: &'static str) -> Server {
                                 if stream.write_all(chunk).is_err() {
                                     return;
                                 }
-                                std::thread::sleep(Duration::from_millis(15));
+                                std::thread::sleep(Duration::from_millis(25));
                             }
                         } else {
                             let _ = stream.write_all(slice);
@@ -265,13 +265,25 @@ fn queue_respects_max_concurrent_and_held() {
         .add(&server.url, Some("tiga.flac".into()), 2, false)
         .unwrap();
 
-    std::thread::sleep(Duration::from_millis(600));
-    let list = m.list();
-    let downloading = list
-        .iter()
-        .filter(|d| d.status == Status::Downloading)
-        .count();
-    assert_eq!(downloading, 1, "max_concurrent=1 enforced");
+    // Poll instead of a fixed sleep: on a fast/slow CI runner the first
+    // download may not have flipped to Downloading within an arbitrary
+    // delay, which made this assertion flaky.
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let list = loop {
+        let list = m.list();
+        let downloading = list
+            .iter()
+            .filter(|d| d.status == Status::Downloading)
+            .count();
+        if downloading == 1 {
+            break list;
+        }
+        assert!(
+            downloading == 0 && Instant::now() < deadline,
+            "max_concurrent=1 enforced, saw {downloading} downloading"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    };
     assert_eq!(
         list.iter().find(|d| d.id == held.id).unwrap().status,
         Status::Queued,
