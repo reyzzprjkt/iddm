@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IDDM — Indonesian Download Manager | Download ngebut, tanpa langganan</title>
+<meta name="description" content="IDDM adalah download manager gratis dan open source untuk Windows & Android. Multi-koneksi, pause/resume, folder rapi, tema bisa diatur. Mesin Rust, installer cuma 3,1 MB.">
+<style>
+:root{
+  --bg:#fdf6f3; --surface:#ffffff; --surface2:#fff1ec; --surface3:#f7e6df;
+  --ink:#2b1712; --muted:#7a5c52; --line:#f0ddd4;
+  --primary:#c8102e; --primary-ink:#ffffff; --primary-container:#ffd9d2; --on-primary-container:#5f0a16;
+  --accent:#0e7c6b; --amber:#b96a00; --blue:#2563a8;
+  --glass:rgba(255,252,250,.78); --glass-line:rgba(200,16,46,.14);
+  --shadow:0 14px 38px rgba(95,10,22,.10);
+  --seg-track:#f3ded6; --seg-fill:#d92b3a; --seg-fill2:#f0643c;
+  --radius:22px; --max:1160px;
+}
+[data-theme="dark"]{
+  --bg:#17100e; --surface:#241916; --surface2:#2e1f1a; --surface3:#3a2721;
+  --ink:#f6e8e2; --muted:#c4a396; --line:#3d2a24;
+  --primary:#ff5a5f; --primary-ink:#2b0508; --primary-container:#5c1420; --on-primary-container:#ffd9d2;
+  --accent:#4cc9b0; --amber:#ffb25e; --blue:#7db3e8;
+  --glass:rgba(36,25,22,.82); --glass-line:rgba(255,255,255,.10);
+  --shadow:0 14px 38px rgba(0,0,0,.42);
+  --seg-track:#402b25; --seg-fill:#ff5a5f; --seg-fill2:#ff8a5c;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:"Roboto","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased;
+  overflow-x:hidden; line-height:1.55;
+}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+svg{display:block}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 22px}
+section{padding:84px 0}
+.eyebrow{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--primary)}
+h2{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;line-height:1.12;margin:10px 0 12px}
+.lead{color:var(--muted);font-size:17px;max-width:640px}
+.btn{display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:0 24px;border-radius:999px;
+  font-size:15px;font-weight:700;border:1px solid var(--line);background:var(--surface);
+  transition:transform .12s,filter .15s,background .15s;cursor:pointer}
+.btn:hover{background:var(--surface2)}
+.btn:active{transform:scale(.98)}
+.btn svg{width:19px;height:19px}
+.btn.primary{background:var(--primary);color:var(--primary-ink);border-color:transparent;
+  box-shadow:0 10px 24px rgba(200,16,46,.30)}
+[data-theme="dark"] .btn.primary{box-shadow:0 10px 24px rgba(255,90,95,.26)}
+.btn.primary:hover{filter:brightness(1.07);background:var(--primary)}
+.btn small{font-weight:600;opacity:.75;font-size:12.5px}
+
+/* ---------- Nav ---------- */
+.nav{position:fixed;inset:14px 0 auto;z-index:50;pointer-events:none}
+.nav-in{max-width:var(--max);margin:0 auto;padding:0 22px}
+.nav-bar{pointer-events:auto;display:flex;align-items:center;gap:8px;
+  background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid var(--glass-line);border-radius:999px;padding:8px 10px 8px 16px;box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:11px;margin-right:auto}
+.brand .logo{width:38px;height:38px;flex:0 0 38px}
+.brand b{font-size:18px;letter-spacing:.14em;font-weight:800;line-height:1}
+.brand span{display:block;font-size:10px;color:var(--muted);letter-spacing:.02em;margin-top:2px}
+.nav-links{display:flex;gap:2px}
+.nav-links a{padding:10px 15px;border-radius:999px;font-size:14.5px;font-weight:600;min-height:44px;
+  display:inline-flex;align-items:center}
+.nav-links a:hover{background:var(--surface2)}
+.icon-btn{width:44px;height:44px;border-radius:999px;display:grid;place-items:center;flex:0 0 44px;
+  border:1px solid var(--line);background:var(--surface);cursor:pointer;color:var(--ink)}
+.icon-btn svg{width:20px;height:20px}
+.nav .btn{min-height:44px;padding:0 20px}
+
+/* ---------- Hero ---------- */
+.hero{padding:158px 0 70px;position:relative}
+.hero::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(560px 380px at 88% -60px, var(--primary-container), transparent 70%),
+    radial-gradient(480px 340px at -80px 320px, var(--surface3), transparent 70%);
+  opacity:.65}
+.hero-grid{position:relative;display:grid;grid-template-columns:1fr 1.18fr;gap:48px;align-items:center}
+.hero-cta .btn{padding:0 20px;font-size:14.5px;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);
+  border-radius:999px;padding:7px 15px;font-size:13px;font-weight:700;box-shadow:var(--shadow)}
+.badge i{width:8px;height:8px;border-radius:99px;background:var(--accent);flex:0 0 8px}
+.hero h1{font-size:clamp(40px,5.6vw,64px);font-weight:800;letter-spacing:-.03em;line-height:1.04;margin:22px 0 18px}
+.hero h1 em{font-style:normal;color:var(--primary)}
+.hero .sub{font-size:18.5px;color:var(--muted);max-width:520px}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px;margin:30px 0 16px}
+.hero-note{font-size:13.5px;color:var(--muted)}
+.hero-note b{color:var(--ink)}
+.window{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.window-bar{display:flex;align-items:center;gap:7px;padding:11px 15px;border-bottom:1px solid var(--line);background:var(--surface2)}
+.window-bar i{width:11px;height:11px;border-radius:99px;background:var(--surface3);border:1px solid var(--line)}
+.window-bar i:first-child{background:var(--primary);border-color:transparent}
+.window-bar span{margin-left:8px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.hero-visual{position:relative}
+.seg-card{position:absolute;left:-26px;bottom:-30px;width:min(430px,88%);
+  background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid var(--glass-line);border-radius:18px;padding:16px 18px;box-shadow:var(--shadow)}
+.seg-card .row{display:flex;align-items:baseline;gap:10px}
+.seg-card .fname{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg-card .pct{margin-left:auto;font-weight:800;color:var(--primary);font-size:17px}
+.segments{display:flex;gap:3px;margin:11px 0 9px}
+.segments i{flex:1;height:12px;border-radius:4px;background:var(--seg-track);position:relative;overflow:hidden}
+.segments i::after{content:"";position:absolute;inset:0;width:var(--f,0%);
+  background:linear-gradient(90deg,var(--seg-fill),var(--seg-fill2));border-radius:4px}
+.seg-card .meta{display:flex;gap:14px;font-size:12.5px;color:var(--muted);font-weight:600;flex-wrap:wrap}
+.seg-card .meta b{color:var(--ink)}
+
+/* ---------- Fact strip ---------- */
+.facts{padding:56px 0 8px}
+.facts-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.fact{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.fact .v{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.fact .v small{font-size:16px;color:var(--muted);font-weight:700}
+.fact .k{margin-top:7px;font-size:13.5px;color:var(--muted);font-weight:600}
+.fact.hot{background:linear-gradient(135deg,var(--primary-container),var(--surface2));border-color:transparent}
+.fact.hot .v{color:var(--primary)}
+
+/* ---------- Features bento ---------- */
+.bento{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:26px;box-shadow:var(--shadow)}
+.card .ic{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;
+  background:var(--primary-container);color:var(--on-primary-container);margin-bottom:16px}
+.card .ic svg{width:24px;height:24px}
+.card h3{font-size:18.5px;font-weight:800;margin-bottom:8px;letter-spacing:-.01em}
+.card p{color:var(--muted);font-size:15px}
+.card.wide{grid-column:span 2}
+.mini-segs{display:flex;gap:3px;margin-top:18px}
+.mini-segs i{flex:1;height:14px;border-radius:4px;background:var(--seg-track);position:relative;overflow:hidden}
+.mini-segs i::after{content:"";position:absolute;inset:0;width:var(--f,0%);
+  background:linear-gradient(90deg,var(--seg-fill),var(--seg-fill2))}
+.tree{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:13.5px;line-height:1.75;
+  background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:15px 18px;margin-top:16px;
+  white-space:pre;overflow-x:auto}
+.tree b{color:var(--primary)}
+.tree .dim{color:var(--muted)}
+.swatches{display:flex;gap:9px;margin-top:16px;flex-wrap:wrap}
+.swatches i{width:34px;height:34px;border-radius:11px;border:2px solid var(--surface);box-shadow:0 3px 10px rgba(0,0,0,.14)}
+.card .shot{margin-top:16px;border-radius:14px;border:1px solid var(--line);overflow:hidden}
+.chip{display:inline-block;background:var(--surface3);color:var(--muted);font-size:12px;font-weight:700;
+  border-radius:999px;padding:3px 11px;margin-top:14px}
+</style>
+</head>
+<body>
+<style>
+/* ---------- Cara kerja ---------- */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:26px;box-shadow:var(--shadow);position:relative}
+.step .n{font-size:15px;font-weight:800;color:var(--primary-ink);background:var(--primary);
+  width:36px;height:36px;border-radius:12px;display:grid;place-items:center;margin-bottom:16px}
+.step h3{font-size:18px;font-weight:800;margin-bottom:8px}
+.step p{color:var(--muted);font-size:15px}
+.step code{background:var(--surface2);border:1px solid var(--line);border-radius:7px;padding:1px 7px;
+  font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--ink)}
+
+/* ---------- HP split ---------- */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.phone{width:min(300px,80vw);margin:0 auto;background:var(--surface);border:1px solid var(--line);
+  border-radius:38px;padding:11px;box-shadow:var(--shadow)}
+.phone img{border-radius:29px}
+.tick-list{list-style:none;margin-top:22px;display:grid;gap:13px}
+.tick-list li{display:flex;gap:12px;align-items:flex-start;font-size:15.5px}
+.tick-list svg{width:22px;height:22px;flex:0 0 22px;color:var(--accent);margin-top:1px}
+.tick-list b{display:block}
+.tick-list span{color:var(--muted);font-size:14.5px}
+
+/* ---------- Perbandingan ---------- */
+.compare{margin-top:40px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.compare table{width:100%;border-collapse:collapse;font-size:15.5px}
+.compare th,.compare td{padding:16px 22px;text-align:left;border-bottom:1px solid var(--line)}
+.compare tr:last-child td{border-bottom:0}
+.compare thead th{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--surface2)}
+.compare th.iddm,.compare td.iddm{background:var(--surface2);font-weight:700}
+.compare td:first-child{font-weight:600}
+.compare .yes{color:var(--accent);font-weight:800}
+.compare .no{color:var(--muted)}
+.compare .soon{color:var(--amber);font-weight:700;font-size:13.5px}
+
+/* ---------- Roadmap ---------- */
+.road{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
+.phase{border-radius:var(--radius);padding:26px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow)}
+.phase.done{background:linear-gradient(160deg,var(--primary-container),var(--surface2));border-color:transparent}
+.phase .tag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+  border-radius:999px;padding:4px 12px;background:var(--surface3);color:var(--muted)}
+.phase.done .tag{background:var(--primary);color:var(--primary-ink)}
+.phase h3{font-size:19px;font-weight:800;margin:14px 0 10px}
+.phase ul{list-style:none;display:grid;gap:8px;color:var(--muted);font-size:14.5px}
+.phase li{display:flex;gap:9px}
+.phase li::before{content:"";width:7px;height:7px;border-radius:99px;background:var(--primary);
+  flex:0 0 7px;margin-top:8px}
+
+/* ---------- CTA + footer ---------- */
+.cta{background:linear-gradient(140deg,var(--primary),#8f0a20);color:#fff;border-radius:30px;
+  padding:60px 48px;text-align:center;box-shadow:var(--shadow)}
+[data-theme="dark"] .cta{background:linear-gradient(140deg,#a11226,#5c0a16)}
+.cta h2{color:#fff;margin-top:0}
+.cta p{color:rgba(255,255,255,.85);max-width:560px;margin:0 auto 28px;font-size:16.5px}
+.cta .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.cta .btn{background:#fff;color:#8f0a20;border-color:transparent}
+.cta .btn.ghost{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.4)}
+footer{padding:44px 0 54px;border-top:1px solid var(--line);margin-top:84px}
+.foot{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+.foot p{color:var(--muted);font-size:14px}
+.foot .spacer{flex:1}
+.foot a{font-weight:700;font-size:14.5px}
+.foot a:hover{color:var(--primary)}
+
+@media (max-width:980px){
+  .hero-grid{grid-template-columns:1fr;gap:64px}
+  .bento{grid-template-columns:1fr 1fr}
+  .card.wide{grid-column:span 2}
+  .split{grid-template-columns:1fr;gap:44px}
+  .facts-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:640px){
+  section{padding:58px 0}
+  .nav-links{display:none}
+  .brand span span{display:none}
+  .hero-cta .btn{white-space:normal}
+  .hero{padding:128px 0 56px}
+  .seg-card{left:0;bottom:-34px}
+  .bento,.steps,.road{grid-template-columns:1fr}
+  .card.wide{grid-column:span 1}
+  .compare th,.compare td{padding:13px 14px;font-size:14px}
+  .cta{padding:44px 24px}
+  .hero-cta .btn{flex:1;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition:none!important}
+}
+</style>
+
+<header class="nav"><div class="nav-in"><div class="nav-bar">
+  <a class="brand" href="#">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#c8102e"/><path d="M24 10v17m0 0l-7.5-7.5M24 27l7.5-7.5" stroke="#fff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M13 36.5h22" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/></svg>
+    <span><b>IDDM</b><span>Indonesian Download Manager</span></span>
+  </a>
+  <nav class="nav-links">
+    <a href="#fitur">Fitur</a>
+    <a href="#cara-kerja">Cara Kerja</a>
+    <a href="#roadmap">Roadmap</a>
+    <a href="https://github.com/reyzzprjkt/iddm">GitHub</a>
+  </nav>
+  <button class="icon-btn" id="themeToggle" aria-label="Ganti tema terang/gelap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  </button>
+  <a class="btn primary" href="https://github.com/reyzzprjkt/iddm/releases/tag/v0.1.0">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
+    Download
+  </a>
+</div></div></header>
+
+<main>
+<!-- HERO -->
+<div class="hero"><div class="wrap"><div class="hero-grid">
+  <div>
+    <span class="badge"><i></i>Open Source · MIT · v0.1.0 sudah rilis</span>
+    <h1>Download ngebut,<br><em>tanpa langganan.</em></h1>
+    <p class="sub">IDDM menarik file dengan banyak koneksi sekaligus, bisa pause dan lanjut kapan pun, lalu menyimpannya rapi per kategori. Gratis selamanya, kodenya terbuka, mesinnya Rust — satset.</p>
+    <div class="hero-cta">
+      <a class="btn primary" href="https://github.com/reyzzprjkt/iddm/releases/download/v0.1.0/IDDM_0.1.0_x64-setup.exe">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3zM12 4.3L21 3v8.5h-9zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.3z"/></svg>
+        Download Windows <small>3,1 MB</small>
+      </a>
+      <a class="btn" href="https://github.com/reyzzprjkt/iddm/releases/tag/v0.1.0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+        Android <small>via Release</small>
+      </a>
+    </div>
+    <p class="hero-note">Tanpa iklan, tanpa trial, tanpa akun. <b>Windows 10/11</b> dan <b>Android</b> — termasuk HP lama 32-bit.</p>
+  </div>
+  <div class="hero-visual">
+    <div class="window">
+      <div class="window-bar"><i></i><i></i><i></i><span>IDDM — Indonesian Download Manager</span></div>
+      <img src="app-desktop.png" alt="Tampilan aplikasi IDDM di desktop dengan daftar download dan bar segmen multi-koneksi">
+    </div>
+    <div class="seg-card" aria-hidden="true">
+      <div class="row"><span class="fname">ubuntu-24.04-desktop.iso</span><span class="pct" id="segPct">0%</span></div>
+      <div class="segments" id="segBar"></div>
+      <div class="meta"><span><b>16 koneksi</b> menarik segmen berbeda</span><span id="segSpeed">— MB/s</span><span id="segEta">sisa —</span></div>
+    </div>
+  </div>
+</div></div></div>
+
+<!-- FAKTA -->
+<div class="facts"><div class="wrap"><div class="facts-grid">
+  <div class="fact hot"><div class="v">3,1 <small>MB</small></div><div class="k">Ukuran installer Windows. Sekali kedip, selesai download-nya.</div></div>
+  <div class="fact"><div class="v">32<small>×</small></div><div class="k">Koneksi bersamaan maksimum per file, bisa diatur 4/8/16/32.</div></div>
+  <div class="fact"><div class="v">Rp0</div><div class="k">Gratis selamanya. Open source MIT, bukan trial 30 hari.</div></div>
+  <div class="fact"><div class="v">Rust</div><div class="k">Mesin download ringan dan ngebut, bukan aplikasi web yang dibungkus.</div></div>
+</div></div></div>
+
+<!-- FITUR -->
+<section id="fitur"><div class="wrap">
+  <p class="eyebrow">Fitur</p>
+  <h2>Yang bikin download manager<br>terasa sakti, ada di sini.</h2>
+  <p class="lead">Fase 1 IDDM fokus ke inti yang paling sering dipakai — dan semuanya sudah jalan di v0.1.0.</p>
+  <div class="bento">
+    <article class="card wide">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z" stroke-linejoin="round"/></svg></div>
+      <h3>Multi-koneksi, segmennya kelihatan</h3>
+      <p>File dipecah jadi banyak segmen dan ditarik bersamaan lewat koneksi terpisah. Bar-nya menunjukkan tiap segmen terisi tidak seragam — persis cara kerja download manager legendaris, sekarang gratis.</p>
+      <div class="mini-segs" id="miniSegs" aria-hidden="true"></div>
+    </article>
+    <article class="card">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg></div>
+      <h3>Pause, tutup, lanjut lagi</h3>
+      <p>Progress tersimpan. Matikan laptop, buka lagi besok, download lanjut dari titik terakhir — bukan dari nol.</p>
+    </article>
+    <article class="card">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+      <h3>Folder rapi, gak nyampah</h3>
+      <p>Semua hasil download masuk folder induk IDDM, otomatis per kategori dari ekstensi file-nya.</p>
+      <div class="tree"><b>IDDM/</b>
+├─ Compressed/ <span class="dim">zip · rar · 7z</span>
+├─ Video/      <span class="dim">mp4 · mkv</span>
+├─ Music/      <span class="dim">mp3 · flac</span>
+├─ Documents/  <span class="dim">pdf · docx</span>
+├─ Programs/   <span class="dim">exe · apk</span>
+└─ Others/</div>
+    </article>
+    <article class="card">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="10" r="1.3" fill="currentColor" stroke="none"/><path d="M12 21c4 0 9-3.6 9-9"/></svg></div>
+      <h3>Tema warna sesukamu</h3>
+      <p>Terang, gelap, atau ikut sistem — plus warna aksen bisa diganti dari dalam aplikasi, langsung berubah tanpa restart.</p>
+      <div class="swatches" aria-hidden="true">
+        <i style="background:#c8102e"></i><i style="background:#2563a8"></i><i style="background:#0e7c6b"></i>
+        <i style="background:#7c3aed"></i><i style="background:#e05a00"></i><i style="background:#2b1712"></i>
+      </div>
+      <div class="shot"><img src="app-theme.png" alt="Pengaturan tema IDDM dengan aksen biru"></div>
+    </article>
+    <article class="card">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h13"/></svg></div>
+      <h3>Antrian &amp; batas kecepatan</h3>
+      <p>Tumpuk banyak link, atur berapa yang jalan bersamaan, dan batasi kecepatan total supaya Wi-Fi rumah tetap bisa dipakai orang lain.</p>
+      <span class="chip">Deteksi link dari clipboard</span>
+    </article>
+    <article class="card">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>
+      <h3>Ringan beneran</h3>
+      <p>Installer 3,1 MB, mesin Rust, tanpa runtime berat. Jalan enak di laptop kentang sekalipun — dan di HP Android 32-bit.</p>
+      <span class="chip">Bahasa Indonesia &amp; Inggris</span>
+    </article>
+  </div>
+</div></section>
+
+<!-- CARA KERJA -->
+<section id="cara-kerja" style="padding-top:8px"><div class="wrap">
+  <p class="eyebrow">Cara Kerja</p>
+  <h2>Tiga langkah, file sampai.</h2>
+  <div class="steps">
+    <article class="step"><div class="n">1</div>
+      <h3>Tempel link-nya</h3>
+      <p>Salin URL file dari browser, IDDM mendeteksinya dari clipboard dan menawarkan download. Atau tempel manual lewat tombol <b>Tambah URL</b>.</p>
+    </article>
+    <article class="step"><div class="n">2</div>
+      <h3>IDDM menarik rame-rame</h3>
+      <p>File dipecah jadi segmen dan diunduh lewat <code>4–32 koneksi</code> bersamaan. Pause kapan pun, resume tanpa mengulang.</p>
+    </article>
+    <article class="step"><div class="n">3</div>
+      <h3>Mendarat rapi</h3>
+      <p>Selesai, file sudah di folder kategorinya — <code>IDDM/Compressed</code>, <code>IDDM/Video</code>, dan seterusnya. Folder Downloads-mu tetap bersih.</p>
+    </article>
+  </div>
+</div></section>
+
+<!-- HP -->
+<section style="padding-top:8px"><div class="wrap"><div class="split">
+  <div>
+    <p class="eyebrow">Di HP Juga</p>
+    <h2>Satu aplikasi,<br>Windows &amp; Android.</h2>
+    <p class="lead">Kode yang sama, tampilan menyesuaikan layar. Di HP, IDDM tetap multi-koneksi dengan bottom nav dan tombol tambah yang gampang dijangkau jempol.</p>
+    <ul class="tick-list">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+        <span><b>Support HP 32-bit</b><span>APK armv7 untuk HP lama, arm64 untuk HP baru.</span></span></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+        <span><b>Folder sama rapinya</b><span>Hasil download masuk <b>Download/IDDM/…</b> per kategori.</span></span></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+        <span><b>Tema ikut selera</b><span>Terang/gelap dan warna aksen sama seperti di desktop.</span></span></li>
+    </ul>
+  </div>
+  <div class="phone"><img src="app-android.png" alt="Tampilan aplikasi IDDM di Android"></div>
+</div></div></section>
+
+<!-- PERBANDINGAN -->
+<section style="padding-top:8px"><div class="wrap">
+  <p class="eyebrow">Perbandingan Jujur</p>
+  <h2>Kenapa gak pakai yang berbayar?</h2>
+  <p class="lead">Boleh-boleh saja. Tapi ini yang kamu dapat kalau pindah — termasuk yang belum ada di IDDM, kami tulis apa adanya.</p>
+  <div class="compare"><table>
+    <thead><tr><th></th><th class="iddm">IDDM</th><th>Download manager berbayar</th></tr></thead>
+    <tbody>
+      <tr><td>Harga</td><td class="iddm"><span class="yes">Gratis selamanya</span></td><td>Langganan / lisensi berbayar</td></tr>
+      <tr><td>Kode sumber</td><td class="iddm"><span class="yes">Open source (MIT)</span></td><td><span class="no">Tertutup</span></td></tr>
+      <tr><td>Iklan &amp; trial</td><td class="iddm"><span class="yes">Tidak ada</span></td><td>Nag screen trial</td></tr>
+      <tr><td>Multi-koneksi + resume</td><td class="iddm"><span class="yes">Ada</span></td><td>Ada</td></tr>
+      <tr><td>Windows + Android</td><td class="iddm"><span class="yes">Keduanya</span></td><td>Umumnya Windows saja</td></tr>
+      <tr><td>Tangkap download dari browser</td><td class="iddm"><span class="soon">Segera — Fase 2</span></td><td>Ada</td></tr>
+      <tr><td>Tangkap video streaming</td><td class="iddm"><span class="soon">Segera — Fase 3</span></td><td>Ada</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<!-- ROADMAP -->
+<section id="roadmap" style="padding-top:8px"><div class="wrap">
+  <p class="eyebrow">Roadmap</p>
+  <h2>Dibangun bertahap,<br>setiap fase bisa dipakai.</h2>
+  <div class="road">
+    <article class="phase done"><span class="tag">Fase 1 · Sudah rilis</span>
+      <h3>Mesin inti</h3>
+      <ul>
+        <li>Download multi-koneksi 4/8/16/32</li>
+        <li>Pause/resume persisten</li>
+        <li>Antrian + batas kecepatan</li>
+        <li>Folder kategori otomatis</li>
+        <li>Tema &amp; warna aksen bisa diatur</li>
+        <li>Windows + Android (termasuk 32-bit)</li>
+      </ul>
+    </article>
+    <article class="phase"><span class="tag">Fase 2 · Berikutnya</span>
+      <h3>Integrasi browser</h3>
+      <ul>
+        <li>Ekstensi Chrome / Edge / Firefox</li>
+        <li>Download otomatis tertangkap IDDM</li>
+        <li>Klik kanan “Download with IDDM”</li>
+        <li>Jadwal download &amp; batch link</li>
+        <li>Proxy, login situs, checksum</li>
+      </ul>
+    </article>
+    <article class="phase"><span class="tag">Fase 3 · Nanti</span>
+      <h3>Fitur Pro, tetap gratis</h3>
+      <ul>
+        <li>Tangkap video streaming (HLS/DASH publik)</li>
+        <li>Pilih kualitas video</li>
+        <li>Matikan PC otomatis setelah selesai</li>
+        <li>Deteksi file duplikat</li>
+        <li>Update otomatis</li>
+      </ul>
+    </article>
+  </div>
+</div></section>
+
+<!-- CTA -->
+<div class="wrap">
+  <div class="cta">
+    <h2>Siap download tanpa drama trial?</h2>
+    <p>IDDM v0.1.0 sudah bisa diunduh sekarang dari GitHub Release. Gratis, open source, dan makin lengkap tiap fase.</p>
+    <div class="row">
+      <a class="btn" href="https://github.com/reyzzprjkt/iddm/releases/download/v0.1.0/IDDM_0.1.0_x64-setup.exe">Download Windows · 3,1 MB</a>
+      <a class="btn ghost" href="https://github.com/reyzzprjkt/iddm/releases/tag/v0.1.0">Lihat Release v0.1.0</a>
+      <a class="btn ghost" href="https://github.com/reyzzprjkt/iddm">Kode di GitHub</a>
+    </div>
+  </div>
+</div>
+</main>
+
+<footer><div class="wrap"><div class="foot">
+  <a class="brand" href="#">
+    <svg class="logo" viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#c8102e"/><path d="M24 10v17m0 0l-7.5-7.5M24 27l7.5-7.5" stroke="#fff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M13 36.5h22" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/></svg>
+    <span><b>IDDM</b></span>
+  </a>
+  <p>Indonesian Download Manager — gratis &amp; open source (MIT).<br>Dibuat oleh Rizqi dari Ngoro, Jombang. Just Do It.</p>
+  <div class="spacer"></div>
+  <a href="https://github.com/reyzzprjkt/iddm">GitHub</a>
+  <a href="https://github.com/reyzzprjkt/iddm/releases">Releases</a>
+  <a href="https://github.com/reyzzprjkt/iddm/issues">Lapor Bug</a>
+</div></div></footer>
+
+<script>
+// Tema: ?theme=dark untuk screenshot, toggle manual untuk pengunjung.
+const root = document.documentElement;
+if (new URLSearchParams(location.search).get("theme") === "dark") root.dataset.theme = "dark";
+document.getElementById("themeToggle").addEventListener("click", () => {
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+});
+
+// Animasi segmen multi-koneksi di hero: 16 segmen terisi tidak seragam, loop.
+const N = 16, bar = document.getElementById("segBar"), pctEl = document.getElementById("segPct"),
+      speedEl = document.getElementById("segSpeed"), etaEl = document.getElementById("segEta");
+const segs = [];
+for (let i = 0; i < N; i++) { const s = document.createElement("i"); bar.appendChild(s); segs.push(s); }
+const mini = document.getElementById("miniSegs");
+for (let i = 0; i < 16; i++) {
+  const s = document.createElement("i");
+  s.style.setProperty("--f", Math.max(4, 100 - i * 6.5) + "%");
+  mini.appendChild(s);
+}
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let prog = new Array(N).fill(0), tick = 0;
+function render() {
+  let total = 0;
+  segs.forEach((s, i) => { s.style.setProperty("--f", prog[i] + "%"); total += prog[i]; });
+  const pct = Math.round(total / N);
+  pctEl.textContent = pct + "%";
+  const speed = 38 + Math.sin(tick / 3) * 9 + Math.random() * 4;
+  speedEl.innerHTML = "<b>" + speed.toFixed(1).replace(".", ",") + " MB/s</b>";
+  const left = Math.max(0, Math.round((100 - pct) * 5.8 / speed * 10));
+  etaEl.textContent = pct >= 100 ? "selesai" : "sisa " + left + " dtk";
+}
+if (reduced) {
+  prog = prog.map((_, i) => Math.max(6, 100 - i * 6));
+  render();
+} else {
+  setInterval(() => {
+    tick++;
+    prog = prog.map((p, i) => Math.min(100, p + Math.max(0.4, (N - i) * 0.55) * (0.7 + Math.random() * 0.7)));
+    if (prog.every(p => p >= 100)) { render(); prog = new Array(N).fill(0); return; }
+    render();
+  }, 130);
+  render();
+}
+</script>
+</body>
+</html>
