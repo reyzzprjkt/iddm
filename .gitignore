@@ -1,0 +1,12 @@
+# Rust / Tauri
+/target
+/src-tauri/target
+/src-tauri/gen
+
+# Frontend
+/node_modules
+/dist
+
+# Misc
+.DS_Store
+*.log
