@@ -33,6 +33,9 @@ jobs:
           prerelease: false
 
   android:
+    # Wait for the Windows job so the release exists before the APK is
+    # attached to it (avoids two jobs racing to create the release).
+    needs: windows
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -82,3 +85,8 @@ jobs:
         with:
           name: iddm-android-apk
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+      - name: Attach APK to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
