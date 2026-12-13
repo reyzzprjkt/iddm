@@ -94,13 +94,17 @@ jobs:
           test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::ANDROID_KEYSTORE_BASE64 secret missing"; exit 1; }
           test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "::error::ANDROID_KEYSTORE_PASSWORD secret missing"; exit 1; }
           test -n "$ANDROID_KEY_ALIAS" || { echo "::error::ANDROID_KEY_ALIAS secret missing"; exit 1; }
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/iddm-release.jks"
+          echo "signing secrets present (names only): KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS"
+          # -i ignores non-alphabet bytes so a wrapped/pasted secret still decodes.
+          printf %s "$ANDROID_KEYSTORE_BASE64" | tr -cd "A-Za-z0-9+/=" | base64 -d > "$RUNNER_TEMP/iddm-release.jks" || { echo "::error::ANDROID_KEYSTORE_BASE64 is not valid base64"; exit 1; }
+          test -s "$RUNNER_TEMP/iddm-release.jks" || { echo "::error::decoded keystore is empty"; exit 1; }
+          KS_SIZE=$(stat -c%s "$RUNNER_TEMP/iddm-release.jks"); echo "keystore decoded: $KS_SIZE bytes"; test "$KS_SIZE" = 2636 || { echo "::error::keystore size $KS_SIZE != 2636, secret corrupted on entry"; exit 1; }
           {
             echo "password=$ANDROID_KEYSTORE_PASSWORD"
             echo "keyAlias=$ANDROID_KEY_ALIAS"
             echo "storeFile=$RUNNER_TEMP/iddm-release.jks"
           } > src-tauri/gen/android/keystore.properties
-          python3 scripts/inject-android-signing.py
+          python3 scripts/inject-android-signing.py || { echo "::error::signing injection failed; generated build.gradle.kts anchors:"; grep -n "buildTypes\|getByName\|signingConfig" src-tauri/gen/android/app/build.gradle.kts || true; exit 1; }
       - name: Build APK (arm64 + armv7 32-bit)
         run: bun run tauri android build --apk --target aarch64 --target armv7
       - name: Verify APK is signed
