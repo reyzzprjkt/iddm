@@ -79,8 +79,42 @@ jobs:
           echo "NDK_HOME=$NDK_HOME"
           test -d "$NDK_HOME"
           bun run tauri android init
+      # v0.1.0 shipped an UNSIGNED apk (Android refuses to install it).
+      # The generated gen/android project is gitignored, so signing is
+      # injected here from secrets. Fail hard if they are missing:
+      # a release must never silently ship unsigned again.
+      # Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+      # ANDROID_KEY_ALIAS.
+      - name: Configure APK signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::ANDROID_KEYSTORE_BASE64 secret missing"; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "::error::ANDROID_KEYSTORE_PASSWORD secret missing"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "::error::ANDROID_KEY_ALIAS secret missing"; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/iddm-release.jks"
+          {
+            echo "password=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "storeFile=$RUNNER_TEMP/iddm-release.jks"
+          } > src-tauri/gen/android/keystore.properties
+          python3 scripts/inject-android-signing.py
       - name: Build APK (arm64 + armv7 32-bit)
         run: bun run tauri android build --apk --target aarch64 --target armv7
+      - name: Verify APK is signed
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -n 1)"
+          test -x "$APKSIGNER"
+          found=0
+          for apk in $(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk'); do
+            case "$apk" in *unsigned*) echo "::error::unsigned APK produced: $apk"; exit 1;; esac
+            "$APKSIGNER" verify --print-certs "$apk" > /dev/null
+            echo "signed OK: $apk"
+            found=1
+          done
+          test "$found" = 1
       - uses: actions/upload-artifact@v4
         with:
           name: iddm-android-apk
