@@ -10,3 +10,7 @@
 # Misc
 .DS_Store
 *.log
+
+# Android signing — never commit the keystore or its properties
+*.jks
+keystore.properties
