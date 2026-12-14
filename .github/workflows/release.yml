@@ -87,18 +87,23 @@ jobs:
       # ANDROID_KEY_ALIAS.
       - name: Configure APK signing
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KS_1: ${{ secrets.ANDROID_KS_1 }}
+          ANDROID_KS_2: ${{ secrets.ANDROID_KS_2 }}
+          ANDROID_KS_3: ${{ secrets.ANDROID_KS_3 }}
+          ANDROID_KS_4: ${{ secrets.ANDROID_KS_4 }}
+          ANDROID_KS_5: ${{ secrets.ANDROID_KS_5 }}
+          ANDROID_KS_6: ${{ secrets.ANDROID_KS_6 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::ANDROID_KEYSTORE_BASE64 secret missing"; exit 1; }
+          for i in 1 2 3 4 5 6; do v="ANDROID_KS_$i"; test -n "${!v}" || { echo "::error::$v secret missing"; exit 1; }; done
           test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "::error::ANDROID_KEYSTORE_PASSWORD secret missing"; exit 1; }
           test -n "$ANDROID_KEY_ALIAS" || { echo "::error::ANDROID_KEY_ALIAS secret missing"; exit 1; }
           echo "signing secrets present (names only): KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS"
           # -i ignores non-alphabet bytes so a wrapped/pasted secret still decodes.
-          printf %s "$ANDROID_KEYSTORE_BASE64" | tr -cd "A-Za-z0-9+/=" | base64 -d > "$RUNNER_TEMP/iddm-release.jks" || { echo "::error::ANDROID_KEYSTORE_BASE64 is not valid base64"; exit 1; }
+          printf %s "$ANDROID_KS_1$ANDROID_KS_2$ANDROID_KS_3$ANDROID_KS_4$ANDROID_KS_5$ANDROID_KS_6" | tr -cd "A-Za-z0-9+/=" | base64 -d > "$RUNNER_TEMP/iddm-release.jks" || { echo "::error::keystore chunks are not valid base64"; exit 1; }
           test -s "$RUNNER_TEMP/iddm-release.jks" || { echo "::error::decoded keystore is empty"; exit 1; }
-          KS_SIZE=$(stat -c%s "$RUNNER_TEMP/iddm-release.jks"); echo "keystore decoded: $KS_SIZE bytes"; test "$KS_SIZE" = 2636 || { echo "::error::keystore size $KS_SIZE != 2636, secret corrupted on entry"; exit 1; }
+          KS_SIZE=$(stat -c%s "$RUNNER_TEMP/iddm-release.jks"); echo "keystore decoded: $KS_SIZE bytes"; test "$KS_SIZE" = 2636 || { echo "::error::keystore size $KS_SIZE != 2636, chunk corrupted on entry"; exit 1; }; echo "611550d8656c00196d01d5191e76749d01f1091a29ceac6389e7c9bfd1101f0e  $RUNNER_TEMP/iddm-release.jks" | sha256sum -c - || { echo "::error::keystore checksum mismatch, chunk corrupted on entry"; exit 1; }
           {
             echo "password=$ANDROID_KEYSTORE_PASSWORD"
             echo "keyAlias=$ANDROID_KEY_ALIAS"
