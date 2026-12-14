@@ -25,15 +25,20 @@ GRADLE = Path("src-tauri/gen/android/app/build.gradle.kts")
 
 SIGNING_CONFIG = """    signingConfigs {
         create("release") {
-            val keystorePropertiesFile = rootProject.file("keystore.properties")
-            val keystoreProperties = java.util.Properties()
-            if (keystorePropertiesFile.exists()) {
-                keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
-            }
-            keyAlias = keystoreProperties["keyAlias"] as String
-            keyPassword = keystoreProperties["password"] as String
-            storeFile = file(keystoreProperties["storeFile"] as String)
-            storePassword = keystoreProperties["password"] as String
+            // Parse keystore.properties manually: in Kotlin DSL `java`
+            // resolves to JavaPluginExtension, so java.util.Properties
+            // does not compile here.
+            val keystoreProperties = rootProject.file("keystore.properties")
+                .readLines()
+                .mapNotNull { line ->
+                    val idx = line.indexOf('=')
+                    if (idx > 0) line.substring(0, idx).trim() to line.substring(idx + 1).trim() else null
+                }
+                .toMap()
+            keyAlias = keystoreProperties["keyAlias"]
+            keyPassword = keystoreProperties["password"]
+            storeFile = file(keystoreProperties["storeFile"] ?: "")
+            storePassword = keystoreProperties["password"]
         }
     }
 """
