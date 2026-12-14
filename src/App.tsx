@@ -11,10 +11,10 @@ import {
 const I = {
   logo: (
     <svg className="logo" viewBox="0 0 48 48" aria-hidden="true">
-      <rect x="2" y="2" width="44" height="44" rx="13" style={{ fill: 'var(--primary)' }} />
-      <path d="M2 15a13 13 0 0 1 13-13h18a13 13 0 0 1 13 13v3H2z" style={{ fill: 'color-mix(in srgb, var(--primary) 72%, #ffffff)' }} />
-      <path d="M24 12v17m0 0-7-7m7 7 7-7" stroke="#fff" strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M13 37h22" stroke="#fff" strokeWidth="4.4" strokeLinecap="round" />
+      <rect width="48" height="48" rx="10.5" style={{ fill: 'var(--primary)' }} />
+      <polygon points="12,10.9 24,18.4 36,10.9 36,15 24,22.5 12,15" fill="#fff" opacity="0.45" />
+      <polygon points="12,18 24,25.5 36,18 36,22.1 24,29.6 12,22.1" fill="#fff" opacity="0.7" />
+      <polygon points="12,25.1 24,32.6 36,25.1 36,29.3 24,36.8 12,29.3" fill="#fff" />
     </svg>
   ),
   list: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h10" /></svg>,
@@ -781,7 +781,7 @@ function SettingsPage({ t, eff, update, onPickFolder, onToggleNotifications }: {
             ))}
             <label className={`swatch custom${!preset ? ' sel' : ''}`} title={t.accentCustom} aria-label={t.accentCustom}>
               {!preset && I.check}
-              <input type="color" value={/^#[0-9a-f]{6}$/i.test(eff.accent) ? eff.accent : '#c8102e'}
+              <input type="color" value={/^#[0-9a-f]{6}$/i.test(eff.accent) ? eff.accent : '#0b82ff'}
                 onChange={(e) => update({ accent: e.target.value })} />
             </label>
           </div>

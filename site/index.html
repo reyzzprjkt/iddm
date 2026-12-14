@@ -5,25 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IDDM — Indonesian Download Manager | Download ngebut, tanpa langganan</title>
 <meta name="description" content="IDDM adalah download manager gratis dan open source untuk Windows & Android. Multi-koneksi, pause/resume, folder rapi, tema bisa diatur. Mesin Rust, installer cuma 3,1 MB.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10.5' fill='%230b82ff'/%3E%3Cpolygon points='12,10.9 24,18.4 36,10.9 36,15 24,22.5 12,15' fill='%23fff' opacity='.45'/%3E%3Cpolygon points='12,18 24,25.5 36,18 36,22.1 24,29.6 12,22.1' fill='%23fff' opacity='.7'/%3E%3Cpolygon points='12,25.1 24,32.6 36,25.1 36,29.3 24,36.8 12,29.3' fill='%23fff'/%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#fdf6f3; --surface:#ffffff; --surface2:#fff1ec; --surface3:#f7e6df;
-  --ink:#2b1712; --muted:#7a5c52; --line:#f0ddd4;
-  --primary:#c8102e; --primary-ink:#ffffff; --primary-container:#ffd9d2; --on-primary-container:#5f0a16;
+  --bg:#f4f9ff; --surface:#ffffff; --surface2:#eaf4ff; --surface3:#dcecff;
+  --ink:#0d1b2e; --muted:#51677e; --line:#d7e7f7;
+  --primary:#0b82ff; --primary-ink:#ffffff; --primary-container:#d6ebff; --on-primary-container:#063a73;
   --accent:#0e7c6b; --amber:#b96a00; --blue:#2563a8;
-  --glass:rgba(255,252,250,.78); --glass-line:rgba(200,16,46,.14);
-  --shadow:0 14px 38px rgba(95,10,22,.10);
-  --seg-track:#f3ded6; --seg-fill:#d92b3a; --seg-fill2:#f0643c;
+  --glass:rgba(250,253,255,.78); --glass-line:rgba(11,130,255,.14);
+  --shadow:0 14px 38px rgba(6,58,115,.10);
+  --seg-track:#d9eafc; --seg-fill:#0b82ff; --seg-fill2:#5db2ff;
   --radius:22px; --max:1160px;
 }
 [data-theme="dark"]{
-  --bg:#17100e; --surface:#241916; --surface2:#2e1f1a; --surface3:#3a2721;
-  --ink:#f6e8e2; --muted:#c4a396; --line:#3d2a24;
-  --primary:#ff5a5f; --primary-ink:#2b0508; --primary-container:#5c1420; --on-primary-container:#ffd9d2;
+  --bg:#0a1420; --surface:#12202f; --surface2:#182a3e; --surface3:#20364e;
+  --ink:#e8f3fe; --muted:#9db8d2; --line:#243a50;
+  --primary:#4da3ff; --primary-ink:#04182e; --primary-container:#123f6e; --on-primary-container:#d6ebff;
   --accent:#4cc9b0; --amber:#ffb25e; --blue:#7db3e8;
   --glass:rgba(36,25,22,.82); --glass-line:rgba(255,255,255,.10);
   --shadow:0 14px 38px rgba(0,0,0,.42);
-  --seg-track:#402b25; --seg-fill:#ff5a5f; --seg-fill2:#ff8a5c;
+  --seg-track:#243a50; --seg-fill:#4da3ff; --seg-fill2:#8ac6ff;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
@@ -47,7 +48,7 @@ h2{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;line-hei
 .btn:active{transform:scale(.98)}
 .btn svg{width:19px;height:19px}
 .btn.primary{background:var(--primary);color:var(--primary-ink);border-color:transparent;
-  box-shadow:0 10px 24px rgba(200,16,46,.30)}
+  box-shadow:0 10px 24px rgba(11,130,255,.30)}
 [data-theme="dark"] .btn.primary{box-shadow:0 10px 24px rgba(255,90,95,.26)}
 .btn.primary:hover{filter:brightness(1.07);background:var(--primary)}
 .btn small{font-weight:600;opacity:.75;font-size:12.5px}
@@ -237,7 +238,7 @@ footer{padding:44px 0 54px;border-top:1px solid var(--line);margin-top:84px}
 
 <header class="nav"><div class="nav-in"><div class="nav-bar">
   <a class="brand" href="#">
-    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#c8102e"/><path d="M24 10v17m0 0l-7.5-7.5M24 27l7.5-7.5" stroke="#fff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M13 36.5h22" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/></svg>
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="10.5" fill="#0b82ff"/><polygon points="12,10.9 24,18.4 36,10.9 36,15 24,22.5 12,15" fill="#fff" opacity="0.45"/><polygon points="12,18 24,25.5 36,18 36,22.1 24,29.6 12,22.1" fill="#fff" opacity="0.7"/><polygon points="12,25.1 24,32.6 36,25.1 36,29.3 24,36.8 12,29.3" fill="#fff"/></svg>
     <span><b>IDDM</b><span>Indonesian Download Manager</span></span>
   </a>
   <nav class="nav-links">
@@ -329,8 +330,8 @@ footer{padding:44px 0 54px;border-top:1px solid var(--line);margin-top:84px}
       <h3>Tema warna sesukamu</h3>
       <p>Terang, gelap, atau ikut sistem — plus warna aksen bisa diganti dari dalam aplikasi, langsung berubah tanpa restart.</p>
       <div class="swatches" aria-hidden="true">
-        <i style="background:#c8102e"></i><i style="background:#2563a8"></i><i style="background:#0e7c6b"></i>
-        <i style="background:#7c3aed"></i><i style="background:#e05a00"></i><i style="background:#2b1712"></i>
+        <i style="background:#0b82ff"></i><i style="background:#c8102e"></i><i style="background:#0e7c6b"></i>
+        <i style="background:#7c3aed"></i><i style="background:#e05a00"></i><i style="background:#0d1b2e"></i>
       </div>
       <div class="shot"><img src="app-theme.png" alt="Pengaturan tema IDDM dengan aksen biru"></div>
     </article>
@@ -461,7 +462,7 @@ footer{padding:44px 0 54px;border-top:1px solid var(--line);margin-top:84px}
 
 <footer><div class="wrap"><div class="foot">
   <a class="brand" href="#">
-    <svg class="logo" viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#c8102e"/><path d="M24 10v17m0 0l-7.5-7.5M24 27l7.5-7.5" stroke="#fff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M13 36.5h22" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/></svg>
+    <svg class="logo" viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><rect width="48" height="48" rx="10.5" fill="#0b82ff"/><polygon points="12,10.9 24,18.4 36,10.9 36,15 24,22.5 12,15" fill="#fff" opacity="0.45"/><polygon points="12,18 24,25.5 36,18 36,22.1 24,29.6 12,22.1" fill="#fff" opacity="0.7"/><polygon points="12,25.1 24,32.6 36,25.1 36,29.3 24,36.8 12,29.3" fill="#fff"/></svg>
     <span><b>IDDM</b></span>
   </a>
   <p>Indonesian Download Manager — gratis &amp; open source (MIT).<br>Dibuat oleh Rizqi dari Ngoro, Jombang. Just Do It.</p>

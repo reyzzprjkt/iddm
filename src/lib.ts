@@ -247,7 +247,7 @@ export const defaultSettings: Settings = {
   maxConcurrent: 2,
   speedLimitBps: 0,
   themeMode: 'system',
-  accent: '#c8102e',
+  accent: '#0b82ff',
   language: 'id',
   clipboardWatch: true,
   notifications: true,
@@ -255,7 +255,7 @@ export const defaultSettings: Settings = {
 
 export const ACCENT_PRESETS: { key: 'red' | 'blue' | 'green' | 'purple' | 'orange' | 'pink'; hex: string }[] = [
   { key: 'red', hex: '#c8102e' },
-  { key: 'blue', hex: '#2563a8' },
+  { key: 'blue', hex: '#0b82ff' },
   { key: 'green', hex: '#0e7c6b' },
   { key: 'purple', hex: '#7c3aed' },
   { key: 'orange', hex: '#ea580c' },

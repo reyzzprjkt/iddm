@@ -4,7 +4,7 @@
    Semua turunan memakai color-mix() supaya aksen apa pun masuk akal
    di terang & gelap; permukaan hanya ditint tipis dari aksen. */
 :root {
-  --primary-raw: #c8102e;
+  --primary-raw: #0b82ff;
   --accent-ink: #ffffff;
   --radius: 20px;
 }
