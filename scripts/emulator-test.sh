@@ -8,14 +8,17 @@ mkdir -p "$OUT"
 RES="$OUT/results.txt"
 : > "$RES"
 PKG="id.reyzzprjkt.iddm"
-# Big ISO for pause/resume proof (Rizqi request): Debian DVD-1
-# 3.964.551.168 byte, Range verified (206), no underscore in filename
-# (adb input mangles underscores). Run6: netinst 795MB finished before
-# pause could be tapped, hence the bigger ISO + immediate pause below.
-# iso -> Compressed category.
-URL="https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/debian-13.8.0-amd64-DVD-1.iso"
-FILE="debian-13.8.0-amd64-DVD-1.iso"
-FULL=3964551168
+# Pause/resume proof via the app's own speed limit (Rizqi idea:
+# "pake fitur limit speed kan bisa kalo terlalu cepet"). Run6: netinst
+# 795MB finished before pause could be tapped at full speed. With a
+# 512 KB/s global limit set in Pengaturan first, the same ISO takes
+# ~25 min, so pause/resume is easy to catch — and the observed growth
+# rate proves the limiter itself. No underscore in filename (adb input
+# mangles underscores). iso -> Compressed category.
+URL="https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso"
+FILE="debian-13.8.0-amd64-netinst.iso"
+FULL=794820608
+LIMIT_KBS=512
 DEST="/sdcard/Download/IDDM/Compressed/$FILE"
 log(){ echo "$1" | tee -a "$RES"; }
 shot(){ adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
@@ -81,6 +84,43 @@ print(sum(1 for m in re.finditer(r'<node[^>]*>',xml)
 PY
 }
 
+# Set global speed limit (KB/s) via Pengaturan -> "Batas kecepatan
+# global (KB/s)" number input (src/App.tsx SettingsPage, commits on
+# blur/Enter, 0 = no limit). Label may be below the fold: swipe+retry.
+# Input sits right of the label; tap there by label Y from a11y dump.
+set_speed_limit(){
+  VAL="$1"
+  tap_exact "Pengaturan" || tap_frac 0.875 0.930
+  sleep 2; shot "02b-pengaturan-$VAL"
+  for try in 1 2 3; do
+    dump set
+    Y="$(python3 - "$OUT/ui-set.xml" <<'PYEOF'
+import re,sys
+xml=open(sys.argv[1],encoding='utf-8',errors='ignore').read()
+for m in re.finditer(r'<node[^>]*>',xml):
+    n=m.group(0)
+    txt=re.search(r'text="([^"]*)"',n).group(1)
+    if 'Batas kecepatan global' in txt:
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+        if b: print((int(b.group(2))+int(b.group(4)))//2); break
+PYEOF
+)"
+    [ -n "$Y" ] && break
+    adb shell input swipe 540 1700 540 800 300; sleep 1
+  done
+  if [ -z "$Y" ]; then log "limit speed: label Pengaturan TIDAK ketemu, limit tidak terpasang"; return 1; fi
+  SIZE="$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -n1)"; W="${SIZE%x*}"
+  adb shell input tap $((W*86/100)) "$Y"; sleep 1
+  adb shell input keycombination 113 29; sleep 1
+  adb shell input text "$VAL"; sleep 1
+  adb shell input keyevent 66; sleep 1
+  adb shell input keyevent BACK; sleep 1
+  shot "02c-limit-$VAL"
+  log "limit speed: dipasang $VAL KB/s via Pengaturan (cek screenshot 02c-limit-$VAL)"
+  tap_exact "Unduhan" || tap_frac 0.125 0.930
+  sleep 2
+}
+
 APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n1)"
 log "APK tes: $APK"
 if adb install -r "$APK" > "$OUT/install.log" 2>&1; then log "install: BISA"; else log "install: GAGAL"; cat "$OUT/install.log"; exit 1; fi
@@ -114,20 +154,21 @@ shot 02-clipboard
 has_text "Tautan terdeteksi" && log "clipboard watch: BISA" || log "clipboard watch: TIDAK MUNCUL (mungkin adb tidak bisa set clipboard / izin)"
 
 # Storage check first (Rizqi: "cek penyimpanannya dulu/limitnya").
-# ISO 3,96GB + engine preallocates full file -> need >=4,6GB free /sdcard
-# (run6 measured 5.680.209.920 byte free, fits with margin).
+# ISO 795MB + engine preallocates full file -> need >=1,2GB free /sdcard
+# (run6 measured 5.680.209.920 byte free, plenty).
 adb shell df -h /data /sdcard > "$OUT/storage.txt" 2>&1 || true
 FREE_KB="$(adb shell df -k /sdcard 2>/dev/null | awk 'NR==2{print $4}' | tr -d '\r')"
 FREE_B=$(( ${FREE_KB:-0} * 1024 ))
 log "penyimpanan emulator: $FREE_B byte bebas di /sdcard (df -h di storage.txt)"
 STORAGE_OK=""
-if [ "$FREE_B" -ge 4939212390 ]; then
-  STORAGE_OK=1; log "penyimpanan: CUKUP untuk ISO 3,96GB (bebas $FREE_B byte >= 4,6GB)"
+if [ "$FREE_B" -ge 1288490188 ]; then
+  STORAGE_OK=1; log "penyimpanan: CUKUP untuk ISO 795MB (bebas $FREE_B byte >= 1,2GB)"
 else
-  log "penyimpanan: TIDAK cukup untuk ISO 3,96GB (bebas $FREE_B byte < 4,6GB) — download ISO dilewati"
+  log "penyimpanan: TIDAK cukup untuk ISO 795MB (bebas $FREE_B byte < 1,2GB) — download ISO dilewati"
 fi
 
 if [ -n "$STORAGE_OK" ]; then
+set_speed_limit "$LIMIT_KBS"
 # Add download via FAB (content-desc "Tambah URL")
 if tap_text "Tambah URL"; then log "tombol tambah: ketemu"; else log "tombol tambah: TIDAK ketemu via accessibility, tap koordinat FAB"; adb shell wm size; adb shell input tap 990 2100; fi
 sleep 2; shot 03-dialog
@@ -168,6 +209,12 @@ shot 05-download-jalan; dump 05
 has_text "$FILE" && log "download muncul di daftar: BISA" || log "download di daftar: TIDAK TERDETEKSI (cek screenshot)"
 [ -n "$GROWN" ] && log "download ISO tumbuh: BISA (teralokasi $A byte)" || log "download ISO tumbuh: TIDAK TERBUKTI (teralokasi $A byte)"
 shot 05b-download-tumbuh
+# Limiter proof: growth over 10s should be roughly <= limit (allow 2x
+# slack for burst/alloc granularity), far below unlimited emulator speed.
+GA="$(alloc)"; GA="${GA:-0}"; sleep 10; GB="$(alloc)"; GB="${GB:-0}"
+RATE=$(( (GB - GA) / 10 ))
+log "limit speed teramati: tumbuh $((GB-GA)) byte/10dtk = $RATE byte/dtk (limit $LIMIT_KBS KB/s = $((LIMIT_KBS*1024)) byte/dtk)"
+if [ "$RATE" -gt 0 ] && [ "$RATE" -le $((LIMIT_KBS*2048)) ]; then log "limit speed: BISA (kecepatan teramati <= 2x limit)"; else log "limit speed: TIDAK TERBUKTI (rate $RATE byte/dtk)"; fi
 # Pause button = first card-action, measured run4/run6 x=0.766 y=0.475.
 tap_frac 0.766 0.475
 sleep 4; shot 06-pause
@@ -186,13 +233,14 @@ sleep 10; shot 06c-resume
 A2="$(alloc)"; A2="${A2:-0}"
 if [ "$A2" -gt "$S2" ]; then log "resume: BISA (teralokasi tumbuh $S2 -> $A2 byte)"; else log "resume: TIDAK TERBUKTI (teralokasi $S2 -> $A2 byte)"; fi
 
-# ISO is 3,96GB: completion not required. Pause again so the emulator
+# ISO at 512 KB/s: completion not required. Pause again so the emulator
 # is not downloading during persistence check; file stays partial.
 tap_exact "Jeda" || tap_frac 0.766 0.475
 sleep 3; shot 07-iso-parsial; dump 07
 adb shell "find /sdcard/Download/IDDM -type f 2>/dev/null" > "$OUT/files.txt" || true
 adb shell "ls -l /sdcard/Download/IDDM/Compressed/ 2>/dev/null" >> "$OUT/files.txt" || true
 log "folder kategori Compressed: $(grep -c "$FILE" "$OUT/files.txt") file ISO parsial tercatat"
+set_speed_limit 0
 
 else
   log "download/pause/resume/riwayat ISO: DILEWATI (penyimpanan tidak cukup)"
