@@ -52,6 +52,16 @@ PY
   return 1
 }
 has_text(){ dump chk; grep -qi "$1" "$OUT/ui-chk.xml"; }
+# tap at fraction of screen size (WebView accessibility does not expose
+# some button texts, so coordinate fallback measured from screenshots)
+tap_frac(){
+  SIZE="$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -n1)"
+  W="${SIZE%x*}"; H="${SIZE#*x}"
+  X="$(awk -v w="$W" -v f="$1" 'BEGIN{printf "%d", w*f}')"
+  Y="$(awk -v h="$H" -v f="$2" 'BEGIN{printf "%d", h*f}')"
+  log "tap koordinat relatif $1,$2 -> $X,$Y (layar ${W}x${H})"
+  adb shell input tap "$X" "$Y"
+}
 # count nodes whose text exactly equals $1 (chip filter "Selesai" alone = 1;
 # a finished card adds a second exact "Selesai" status node)
 count_exact(){ dump chk; python3 - "$1" "$OUT/ui-chk.xml" <<'PY'
@@ -66,8 +76,16 @@ PY
 APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n1)"
 log "APK tes: $APK"
 if adb install -r "$APK" > "$OUT/install.log" 2>&1; then log "install: BISA"; else log "install: GAGAL"; cat "$OUT/install.log"; exit 1; fi
-# Launcher proof: blue variant-C icon on home screen / app drawer
+# Launcher proof: blue variant-C icon. Fresh installs are not on the
+# home screen, so open the app drawer (swipe up) and screenshot there;
+# IDDM sorts near the top alphabetically, second swipe as backup.
 adb shell input keyevent HOME; sleep 2; shot 00-launcher
+SIZE="$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -n1)"; W="${SIZE%x*}"; H="${SIZE#*x}"
+adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*35/100)) 300; sleep 2; shot 00b-drawer
+if ! has_text "IDDM"; then
+  adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*35/100)) 300; sleep 2; shot 00c-drawer2
+fi
+has_text "IDDM" && log "ikon launcher: IDDM ketemu di app drawer (cek screenshot 00b/00c biru varian C)" || log "ikon launcher: IDDM tidak terdeteksi teks di drawer (cek screenshot 00b/00c)"
 adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PKG" > "$OUT/launcher.txt" 2>&1 || true
 adb shell dumpsys package "$PKG" > "$OUT/package.txt" 2>&1 || true
 log "ikon launcher: screenshot 00-launcher (cek biru varian C)"
@@ -102,7 +120,13 @@ adb shell input keyevent BACK; sleep 1
 if ! tap_exact "Unduh Sekarang"; then
   # button may be below the fold: swipe dialog content up, retry
   adb shell input swipe 540 1800 540 900 300; sleep 1; shot 04b-dialog-scroll
-  tap_exact "Unduh Sekarang" || log "tombol submit 'Unduh Sekarang': TIDAK ketemu (cek screenshot 04/04b)"
+  if ! tap_exact "Unduh Sekarang"; then
+    # Run2 proof: dialog fully visible in 04b but WebView accessibility
+    # does not expose the button text. Coordinate fallback, center of
+    # "Unduh Sekarang" measured from run2 04b (1080x2400): x=0.699, y=0.744.
+    log "tombol submit: tap_exact gagal, fallback koordinat"
+    tap_frac 0.699 0.744; sleep 2; shot 04c-setelah-tap-submit
+  fi
 fi
 sleep 5; shot 05-download-jalan; dump 05
 has_text "IDDM_0.1.5" && log "download muncul di daftar: BISA" || log "download di daftar: TIDAK TERDETEKSI (cek screenshot)"
