@@ -13,11 +13,6 @@
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
 }
-/* WebView Tauri Android: inset bawah sering 0 padahal navbar sistem
-   menimpa konten — beri lantai minimum khusus perangkat sentuh. */
-@media (pointer: coarse) {
-  :root { --sab: max(env(safe-area-inset-bottom, 0px), 44px); }
-}
 [data-theme="light"] {
   --primary: var(--primary-raw);
   --primary-ink: var(--accent-ink);
@@ -332,6 +327,10 @@ svg { display: block; }
 }
 
 @media (max-width: 640px) {
+  /* WebView Tauri Android: inset bawah sering 0 padahal navbar sistem
+     menimpa bottom nav — lantai minimum di breakpoint mobile ini
+     (pointer:coarse tidak terdeteksi di emulator). Desktop lebar aman. */
+  :root { --sab: max(env(safe-area-inset-bottom, 0px), 44px); }
   .sidebar, .toolbar { display: none; }
   .mobile-top {
     display: flex; align-items: center; gap: 10px; padding: calc(14px + var(--sat)) calc(16px + var(--sar)) 10px calc(16px + var(--sal));

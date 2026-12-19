@@ -8,11 +8,14 @@ mkdir -p "$OUT"
 RES="$OUT/results.txt"
 : > "$RES"
 PKG="id.reyzzprjkt.iddm"
-# Big ISO for pause/resume proof (Rizqi request): Debian netinst
-# 794.820.608 byte, Range verified (206), no underscore in filename
-# (adb input mangles underscores). iso -> Compressed category.
-URL="https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso"
-FILE="debian-13.8.0-amd64-netinst.iso"
+# Big ISO for pause/resume proof (Rizqi request): Debian DVD-1
+# 3.964.551.168 byte, Range verified (206), no underscore in filename
+# (adb input mangles underscores). Run6: netinst 795MB finished before
+# pause could be tapped, hence the bigger ISO + immediate pause below.
+# iso -> Compressed category.
+URL="https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/debian-13.8.0-amd64-DVD-1.iso"
+FILE="debian-13.8.0-amd64-DVD-1.iso"
+FULL=3964551168
 DEST="/sdcard/Download/IDDM/Compressed/$FILE"
 log(){ echo "$1" | tee -a "$RES"; }
 shot(){ adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
@@ -111,16 +114,17 @@ shot 02-clipboard
 has_text "Tautan terdeteksi" && log "clipboard watch: BISA" || log "clipboard watch: TIDAK MUNCUL (mungkin adb tidak bisa set clipboard / izin)"
 
 # Storage check first (Rizqi: "cek penyimpanannya dulu/limitnya").
-# ISO 795MB + engine preallocates full file -> need >=1.2GB free /sdcard.
+# ISO 3,96GB + engine preallocates full file -> need >=4,6GB free /sdcard
+# (run6 measured 5.680.209.920 byte free, fits with margin).
 adb shell df -h /data /sdcard > "$OUT/storage.txt" 2>&1 || true
 FREE_KB="$(adb shell df -k /sdcard 2>/dev/null | awk 'NR==2{print $4}' | tr -d '\r')"
 FREE_B=$(( ${FREE_KB:-0} * 1024 ))
 log "penyimpanan emulator: $FREE_B byte bebas di /sdcard (df -h di storage.txt)"
 STORAGE_OK=""
-if [ "$FREE_B" -ge 1288490188 ]; then
-  STORAGE_OK=1; log "penyimpanan: CUKUP untuk ISO 795MB (bebas $FREE_B byte >= 1,2GB)"
+if [ "$FREE_B" -ge 4939212390 ]; then
+  STORAGE_OK=1; log "penyimpanan: CUKUP untuk ISO 3,96GB (bebas $FREE_B byte >= 4,6GB)"
 else
-  log "penyimpanan: TIDAK cukup untuk ISO 795MB (bebas $FREE_B byte < 1,2GB) — download ISO dilewati"
+  log "penyimpanan: TIDAK cukup untuk ISO 3,96GB (bebas $FREE_B byte < 4,6GB) — download ISO dilewati"
 fi
 
 if [ -n "$STORAGE_OK" ]; then
@@ -147,33 +151,33 @@ if ! tap_exact "Unduh Sekarang"; then
     tap_frac 0.699 0.744; sleep 2; shot 04c-setelah-tap-submit
   fi
 fi
-sleep 5; shot 05-download-jalan; dump 05
-has_text "$FILE" && log "download muncul di daftar: BISA" || log "download di daftar: TIDAK TERDETEKSI (cek screenshot)"
-
-# Pause/resume proof with the big ISO. Engine preallocates the full
-# file (set_len), so progress = allocated blocks (du), not file size.
-# On pause the engine truncates to downloaded bytes.
+# Pause ASAP: run6 ISO finished during the old 5s+grow polling.
+# Poll allocated blocks every 1s; the moment the download is active
+# (>20MB allocated, target <15s after submit) tap pause immediately
+# by coordinate (uiautomator dump is too slow for this race).
 alloc(){ adb shell "du -B1 '$DEST' 2>/dev/null" | awk '{print $1}'; }
 fsize(){ adb shell "stat -c %s '$DEST' 2>/dev/null" | tr -d '\r'; }
-GROWN=""
-for i in $(seq 1 36); do
+T0=$(date +%s); A=0; GROWN=""
+for i in $(seq 1 30); do
   A="$(alloc)"; A="${A:-0}"
   if [ "$A" -gt 20971520 ]; then GROWN=1; break; fi
-  sleep 5
+  sleep 1
 done
+log "download ISO aktif: teralokasi $A byte setelah $(( $(date +%s) - T0 )) dtk polling"
+shot 05-download-jalan; dump 05
+has_text "$FILE" && log "download muncul di daftar: BISA" || log "download di daftar: TIDAK TERDETEKSI (cek screenshot)"
+[ -n "$GROWN" ] && log "download ISO tumbuh: BISA (teralokasi $A byte)" || log "download ISO tumbuh: TIDAK TERBUKTI (teralokasi $A byte)"
 shot 05b-download-tumbuh
-if [ -n "$GROWN" ]; then log "download ISO tumbuh: BISA (teralokasi $A byte)"; else log "download ISO tumbuh: TIDAK TERBUKTI (teralokasi ${A:-0} byte, cek screenshot)"; fi
-
-# Pause: aria-label "Jeda"; WebView may not expose it, coordinate
-# fallback = first card-action button measured from run4 07 card
-# (x=0.766, y=0.475 of 1080x2400).
-tap_exact "Jeda" || tap_frac 0.766 0.475
+# Pause button = first card-action, measured run4/run6 x=0.766 y=0.475.
+tap_frac 0.766 0.475
 sleep 4; shot 06-pause
 S1="$(fsize)"; S1="${S1:-0}"
 sleep 8
 S2="$(fsize)"; S2="${S2:-0}"
 shot 06b-pause-diam
-if [ "$S1" -gt 0 ] && [ "$S1" = "$S2" ]; then log "pause: BISA (ukuran parsial diam $S1 byte selama 8 dtk)"; else log "pause: TIDAK TERBUKTI (ukuran $S1 -> $S2 byte)"; fi
+if [ "$S2" -ge "$FULL" ]; then log "pause: TIDAK TERBUKTI (keburu selesai $S2 byte)"
+elif [ "$S1" -gt 0 ] && [ "$S1" = "$S2" ]; then log "pause: BISA (ukuran parsial diam $S1 byte selama 8 dtk, dari total $FULL)"
+else log "pause: TIDAK TERBUKTI (ukuran $S1 -> $S2 byte)"; fi
 has_text "Dijeda" && log "status Dijeda di UI: BISA" || log "status Dijeda di UI: tidak terdeteksi teks"
 
 # Resume: same button spot, aria-label "Lanjutkan" when paused.
@@ -182,7 +186,7 @@ sleep 10; shot 06c-resume
 A2="$(alloc)"; A2="${A2:-0}"
 if [ "$A2" -gt "$S2" ]; then log "resume: BISA (teralokasi tumbuh $S2 -> $A2 byte)"; else log "resume: TIDAK TERBUKTI (teralokasi $S2 -> $A2 byte)"; fi
 
-# ISO is 795MB: completion not required. Pause again so the emulator
+# ISO is 3,96GB: completion not required. Pause again so the emulator
 # is not downloading during persistence check; file stays partial.
 tap_exact "Jeda" || tap_frac 0.766 0.475
 sleep 3; shot 07-iso-parsial; dump 07
