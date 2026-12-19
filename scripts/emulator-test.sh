@@ -8,7 +8,12 @@ mkdir -p "$OUT"
 RES="$OUT/results.txt"
 : > "$RES"
 PKG="id.reyzzprjkt.iddm"
-URL="https://github.com/reyzzprjkt/iddm/releases/download/v0.1.5/app-universal-release.apk"
+# Big ISO for pause/resume proof (Rizqi request): Debian netinst
+# 794.820.608 byte, Range verified (206), no underscore in filename
+# (adb input mangles underscores). iso -> Compressed category.
+URL="https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso"
+FILE="debian-13.8.0-amd64-netinst.iso"
+DEST="/sdcard/Download/IDDM/Compressed/$FILE"
 log(){ echo "$1" | tee -a "$RES"; }
 shot(){ adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
 dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui.xml > "$OUT/ui-$1.xml" 2>/dev/null; }
@@ -129,27 +134,47 @@ if ! tap_exact "Unduh Sekarang"; then
   fi
 fi
 sleep 5; shot 05-download-jalan; dump 05
-has_text "app-universal-release.apk" && log "download muncul di daftar: BISA" || log "download di daftar: TIDAK TERDETEKSI (cek screenshot)"
+has_text "$FILE" && log "download muncul di daftar: BISA" || log "download di daftar: TIDAK TERDETEKSI (cek screenshot)"
 
-# Pause then resume if buttons exist (content-desc Jeda/Lanjutkan)
-if tap_text "Jeda"; then sleep 3; shot 06-pause; log "pause: tombol ketemu+ditekan"
-  if tap_text "Lanjutkan"; then sleep 3; log "resume: tombol ketemu+ditekan"; else log "resume: tombol TIDAK ketemu"; fi
-else log "pause/resume: tombol TIDAK ketemu (mungkin download keburu selesai)"; fi
-
-# Wait for completion: file in category folder (apk -> Programs)
-DONE=""
-for i in $(seq 1 30); do
-  if adb shell "ls /sdcard/Download/IDDM/Programs/ 2>/dev/null" | grep -q "app-universal-release.apk"; then DONE=1; break; fi
+# Pause/resume proof with the big ISO. Engine preallocates the full
+# file (set_len), so progress = allocated blocks (du), not file size.
+# On pause the engine truncates to downloaded bytes.
+alloc(){ adb shell "du -B1 '$DEST' 2>/dev/null" | awk '{print $1}'; }
+fsize(){ adb shell "stat -c %s '$DEST' 2>/dev/null" | tr -d '\r'; }
+GROWN=""
+for i in $(seq 1 36); do
+  A="$(alloc)"; A="${A:-0}"
+  if [ "$A" -gt 20971520 ]; then GROWN=1; break; fi
   sleep 5
 done
-shot 07-selesai; dump 07
+shot 05b-download-tumbuh
+if [ -n "$GROWN" ]; then log "download ISO tumbuh: BISA (teralokasi $A byte)"; else log "download ISO tumbuh: TIDAK TERBUKTI (teralokasi ${A:-0} byte, cek screenshot)"; fi
+
+# Pause: aria-label "Jeda"; WebView may not expose it, coordinate
+# fallback = first card-action button measured from run4 07 card
+# (x=0.766, y=0.475 of 1080x2400).
+tap_exact "Jeda" || tap_frac 0.766 0.475
+sleep 4; shot 06-pause
+S1="$(fsize)"; S1="${S1:-0}"
+sleep 8
+S2="$(fsize)"; S2="${S2:-0}"
+shot 06b-pause-diam
+if [ "$S1" -gt 0 ] && [ "$S1" = "$S2" ]; then log "pause: BISA (ukuran parsial diam $S1 byte selama 8 dtk)"; else log "pause: TIDAK TERBUKTI (ukuran $S1 -> $S2 byte)"; fi
+has_text "Dijeda" && log "status Dijeda di UI: BISA" || log "status Dijeda di UI: tidak terdeteksi teks"
+
+# Resume: same button spot, aria-label "Lanjutkan" when paused.
+tap_exact "Lanjutkan" || tap_frac 0.766 0.475
+sleep 10; shot 06c-resume
+A2="$(alloc)"; A2="${A2:-0}"
+if [ "$A2" -gt "$S2" ]; then log "resume: BISA (teralokasi tumbuh $S2 -> $A2 byte)"; else log "resume: TIDAK TERBUKTI (teralokasi $S2 -> $A2 byte)"; fi
+
+# ISO is 795MB: completion not required. Pause again so the emulator
+# is not downloading during persistence check; file stays partial.
+tap_exact "Jeda" || tap_frac 0.766 0.475
+sleep 3; shot 07-iso-parsial; dump 07
 adb shell "find /sdcard/Download/IDDM -type f 2>/dev/null" > "$OUT/files.txt" || true
-if [ -n "$DONE" ]; then log "download selesai + folder kategori Programs: BISA"; else log "download selesai/folder: TIDAK TERBUKTI (lihat files.txt)"; fi
-adb shell "ls -l /sdcard/Download/IDDM/Programs/ 2>/dev/null" >> "$OUT/files.txt" || true
-# Not bare has_text "Selesai": the filter chip alone false-positived last
-# run. Require the filename in UI AND a second exact "Selesai" node
-# (chip + finished-card status), file-in-folder above is primary proof.
-if has_text "app-universal-release.apk" && [ "$(count_exact "Selesai")" -ge 2 ]; then log "status Selesai di UI (nama file + status kartu): BISA"; else log "status Selesai di UI: TIDAK TERBUKTI (nama file/status kartu tidak lengkap)"; fi
+adb shell "ls -l /sdcard/Download/IDDM/Compressed/ 2>/dev/null" >> "$OUT/files.txt" || true
+log "folder kategori Compressed: $(grep -c "$FILE" "$OUT/files.txt") file ISO parsial tercatat"
 
 # Notifications
 adb shell dumpsys notification --noredact > "$OUT/notifications.txt" 2>/dev/null || true
@@ -159,7 +184,7 @@ grep -q "$PKG" "$OUT/notifications.txt" && log "notifikasi: ADA dari IDDM" || lo
 adb shell am force-stop "$PKG"; sleep 2
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 6
 shot 08-riwayat; dump 08
-has_text "app-universal-release.apk" && log "riwayat persisten setelah tutup-buka: BISA" || log "riwayat persisten: TIDAK TERDETEKSI (cek screenshot)"
+has_text "$FILE" && log "riwayat persisten setelah tutup-buka: BISA" || log "riwayat persisten: TIDAK TERDETEKSI (cek screenshot)"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 log "SELESAI"
 cat "$RES"
