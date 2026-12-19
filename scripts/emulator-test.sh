@@ -84,6 +84,32 @@ print(sum(1 for m in re.finditer(r'<node[^>]*>',xml)
 PY
 }
 
+# Run8 failure: Enter committed the limit AND closed the keyboard, so
+# the following BACK exited the app to the launcher and the download
+# never started. Only press BACK when the IME is actually shown.
+hide_keyboard(){
+  if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+    adb shell input keyevent BACK; sleep 1
+  else
+    log "keyboard: sudah tertutup, BACK dilewati (BACK bakal keluar aplikasi)"
+  fi
+}
+# Verify IDDM is foreground; relaunch if a stray BACK/tap left the app.
+ensure_foreground(){
+  if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | grep -q "$PKG"; then
+    log "foreground: IDDM di depan ($1)"
+  else
+    log "foreground: IDDM TIDAK di depan ($1) — relaunch"
+    adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 5
+    shot "02d-relaunch-$1"
+    if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | grep -q "$PKG"; then
+      log "foreground: IDDM kembali di depan setelah relaunch ($1)"
+    else
+      log "foreground: IDDM TETAP tidak di depan setelah relaunch ($1, cek screenshot 02d)"
+    fi
+  fi
+}
+
 # Set global speed limit (KB/s) via Pengaturan -> "Batas kecepatan
 # global (KB/s)" number input (src/App.tsx SettingsPage, commits on
 # blur/Enter, 0 = no limit). Label may be below the fold: swipe+retry.
@@ -114,11 +140,13 @@ PYEOF
   adb shell input keycombination 113 29; sleep 1
   adb shell input text "$VAL"; sleep 1
   adb shell input keyevent 66; sleep 1
-  adb shell input keyevent BACK; sleep 1
+  hide_keyboard
   shot "02c-limit-$VAL"
   log "limit speed: dipasang $VAL KB/s via Pengaturan (cek screenshot 02c-limit-$VAL)"
+  ensure_foreground "limit-$VAL"
   tap_exact "Unduhan" || tap_frac 0.125 0.930
   sleep 2
+  ensure_foreground "unduhan-$VAL"
 }
 
 APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n1)"
@@ -180,7 +208,7 @@ sleep 1; shot 04-url-terisi
 # it does not dismiss the dialog. Then exact-tap the real submit button
 # "Unduh Sekarang" (src/i18n.ts startBtn) — substring tap hit chip
 # "Mengunduh" last run and the download never started.
-adb shell input keyevent BACK; sleep 1
+hide_keyboard
 if ! tap_exact "Unduh Sekarang"; then
   # button may be below the fold: swipe dialog content up, retry
   adb shell input swipe 540 1800 540 900 300; sleep 1; shot 04b-dialog-scroll
