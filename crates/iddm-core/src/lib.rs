@@ -150,7 +150,7 @@ impl Default for Settings {
             max_concurrent: 3,
             speed_limit_bps: 0,
             theme_mode: "system".into(),
-            accent: "#c8102e".into(),
+            accent: "#0b82ff".into(),
             language: "id".into(),
             clipboard_watch: true,
             notifications: true,

@@ -31,11 +31,46 @@ PY
   if [ -s /tmp/tapxy ]; then read -r X Y < /tmp/tapxy; adb shell input tap "$X" "$Y"; return 0; fi
   return 1
 }
+# tap node whose text/content-desc EXACTLY equals $1 (avoids substring
+# false hits like chip "Mengunduh" when looking for submit "Unduh Sekarang")
+tap_exact(){
+  dump tap
+  python3 - "$1" "$OUT/ui-tap.xml" <<'PY' > /tmp/tapxy
+import re,sys
+needle,path=sys.argv[1].strip().lower(),sys.argv[2]
+xml=open(path,encoding='utf-8',errors='ignore').read()
+for m in re.finditer(r'<node[^>]*>',xml):
+    n=m.group(0)
+    txt=re.search(r'text="([^"]*)"',n).group(1).strip().lower()
+    desc=re.search(r'content-desc="([^"]*)"',n).group(1).strip().lower()
+    if needle in (txt,desc):
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+        if b:
+            x1,y1,x2,y2=map(int,b.groups()); print((x1+x2)//2,(y1+y2)//2); break
+PY
+  if [ -s /tmp/tapxy ]; then read -r X Y < /tmp/tapxy; adb shell input tap "$X" "$Y"; return 0; fi
+  return 1
+}
 has_text(){ dump chk; grep -qi "$1" "$OUT/ui-chk.xml"; }
+# count nodes whose text exactly equals $1 (chip filter "Selesai" alone = 1;
+# a finished card adds a second exact "Selesai" status node)
+count_exact(){ dump chk; python3 - "$1" "$OUT/ui-chk.xml" <<'PY'
+import re,sys
+needle,path=sys.argv[1].strip().lower(),sys.argv[2]
+xml=open(path,encoding='utf-8',errors='ignore').read()
+print(sum(1 for m in re.finditer(r'<node[^>]*>',xml)
+          if re.search(r'text="([^"]*)"',m.group(0)).group(1).strip().lower()==needle))
+PY
+}
 
 APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n1)"
 log "APK tes: $APK"
 if adb install -r "$APK" > "$OUT/install.log" 2>&1; then log "install: BISA"; else log "install: GAGAL"; cat "$OUT/install.log"; exit 1; fi
+# Launcher proof: blue variant-C icon on home screen / app drawer
+adb shell input keyevent HOME; sleep 2; shot 00-launcher
+adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PKG" > "$OUT/launcher.txt" 2>&1 || true
+adb shell dumpsys package "$PKG" > "$OUT/package.txt" 2>&1 || true
+log "ikon launcher: screenshot 00-launcher (cek biru varian C)"
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb shell pm grant "$PKG" android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
@@ -59,8 +94,16 @@ tap_text "https://" || true
 sleep 1
 adb shell input text "$(echo "$URL" | sed 's/ /%s/g')"
 sleep 1; shot 04-url-terisi
-# submit button text: cari Mulai/Unduh/Tambah
-tap_text "Mulai" || tap_text "Unduh" || tap_text "Tambah" || log "tombol submit dialog: TIDAK ketemu"
+# Close keyboard first: BACK while IME is up only hides the keyboard,
+# it does not dismiss the dialog. Then exact-tap the real submit button
+# "Unduh Sekarang" (src/i18n.ts startBtn) — substring tap hit chip
+# "Mengunduh" last run and the download never started.
+adb shell input keyevent BACK; sleep 1
+if ! tap_exact "Unduh Sekarang"; then
+  # button may be below the fold: swipe dialog content up, retry
+  adb shell input swipe 540 1800 540 900 300; sleep 1; shot 04b-dialog-scroll
+  tap_exact "Unduh Sekarang" || log "tombol submit 'Unduh Sekarang': TIDAK ketemu (cek screenshot 04/04b)"
+fi
 sleep 5; shot 05-download-jalan; dump 05
 has_text "IDDM_0.1.5" && log "download muncul di daftar: BISA" || log "download di daftar: TIDAK TERDETEKSI (cek screenshot)"
 
@@ -79,7 +122,10 @@ shot 07-selesai; dump 07
 adb shell "find /sdcard/Download/IDDM -type f 2>/dev/null" > "$OUT/files.txt" || true
 if [ -n "$DONE" ]; then log "download selesai + folder kategori Programs: BISA"; else log "download selesai/folder: TIDAK TERBUKTI (lihat files.txt)"; fi
 adb shell "ls -l /sdcard/Download/IDDM/Programs/ 2>/dev/null" >> "$OUT/files.txt" || true
-has_text "Selesai" && log "status Selesai di UI: BISA" || log "status Selesai di UI: tidak terdeteksi teks"
+# Not bare has_text "Selesai": the filter chip alone false-positived last
+# run. Require the filename in UI AND a second exact "Selesai" node
+# (chip + finished-card status), file-in-folder above is primary proof.
+if has_text "IDDM_0.1.5" && [ "$(count_exact "Selesai")" -ge 2 ]; then log "status Selesai di UI (nama file + status kartu): BISA"; else log "status Selesai di UI: TIDAK TERBUKTI (nama file/status kartu tidak lengkap)"; fi
 
 # Notifications
 adb shell dumpsys notification --noredact > "$OUT/notifications.txt" 2>/dev/null || true
