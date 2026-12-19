@@ -220,50 +220,63 @@ if ! tap_exact "Unduh Sekarang"; then
     tap_frac 0.699 0.744; sleep 2; shot 04c-setelah-tap-submit
   fi
 fi
-# Pause ASAP: run6 ISO finished during the old 5s+grow polling.
-# Poll allocated blocks every 1s; the moment the download is active
-# (>20MB allocated, target <15s after submit) tap pause immediately
-# by coordinate (uiautomator dump is too slow for this race).
-alloc(){ adb shell "du -B1 '$DEST' 2>/dev/null" | awk '{print $1}'; }
-fsize(){ adb shell "stat -c %s '$DEST' 2>/dev/null" | tr -d '\r'; }
+# Run9 proof: limit speed WORKS (05 screenshot: 514 KB/s, ETA 24m).
+# What failed was this script: du on /sdcard FUSE reports 0 allocated
+# for the sparse preallocated file, stat size is always FULL, and the
+# old pause tap (y=0.475) missed the button (card action row is at
+# y=0.552 in run9 05). Measure real downloaded bytes from the app's
+# own state.json via run-as (debug APK is debuggable).
+STATE_PATH=""
+dl_bytes(){
+  if [ -z "$STATE_PATH" ]; then
+    STATE_PATH="$(adb shell run-as "$PKG" find . -name state.json 2>/dev/null | tr -d '\r' | head -n1)"
+  fi
+  [ -n "$STATE_PATH" ] || { echo 0; return; }
+  adb exec-out run-as "$PKG" cat "$STATE_PATH" 2>/dev/null | python3 -c "
+import json,sys
+try:
+    st=json.load(sys.stdin)
+    print(max([d.get('downloaded',0) for d in st.get('downloads',[])]+[0]))
+except Exception:
+    print(0)"
+}
 T0=$(date +%s); A=0; GROWN=""
 for i in $(seq 1 30); do
-  A="$(alloc)"; A="${A:-0}"
-  if [ "$A" -gt 20971520 ]; then GROWN=1; break; fi
+  A="$(dl_bytes)"; A="${A:-0}"
+  if [ "$A" -gt 1048576 ]; then GROWN=1; break; fi
   sleep 1
 done
-log "download ISO aktif: teralokasi $A byte setelah $(( $(date +%s) - T0 )) dtk polling"
+log "download ISO aktif: terunduh $A byte setelah $(( $(date +%s) - T0 )) dtk polling (state.json: $STATE_PATH)"
 shot 05-download-jalan; dump 05
 has_text "$FILE" && log "download muncul di daftar: BISA" || log "download di daftar: TIDAK TERDETEKSI (cek screenshot)"
-[ -n "$GROWN" ] && log "download ISO tumbuh: BISA (teralokasi $A byte)" || log "download ISO tumbuh: TIDAK TERBUKTI (teralokasi $A byte)"
+[ -n "$GROWN" ] && log "download ISO tumbuh: BISA (terunduh $A byte)" || log "download ISO tumbuh: TIDAK TERBUKTI (terunduh $A byte)"
 shot 05b-download-tumbuh
-# Limiter proof: growth over 10s should be roughly <= limit (allow 2x
-# slack for burst/alloc granularity), far below unlimited emulator speed.
-GA="$(alloc)"; GA="${GA:-0}"; sleep 10; GB="$(alloc)"; GB="${GB:-0}"
+# Limiter proof: growth over 10s roughly <= limit (2x slack), far
+# below unlimited emulator speed (795MB in <60s without limit).
+GA="$(dl_bytes)"; GA="${GA:-0}"; sleep 10; GB="$(dl_bytes)"; GB="${GB:-0}"
 RATE=$(( (GB - GA) / 10 ))
 log "limit speed teramati: tumbuh $((GB-GA)) byte/10dtk = $RATE byte/dtk (limit $LIMIT_KBS KB/s = $((LIMIT_KBS*1024)) byte/dtk)"
 if [ "$RATE" -gt 0 ] && [ "$RATE" -le $((LIMIT_KBS*2048)) ]; then log "limit speed: BISA (kecepatan teramati <= 2x limit)"; else log "limit speed: TIDAK TERBUKTI (rate $RATE byte/dtk)"; fi
-# Pause button = first card-action, measured run4/run6 x=0.766 y=0.475.
-tap_frac 0.766 0.475
+# Pause button: first card action, run9 05 measured x=0.773 y=0.552.
+tap_exact "Jeda" || tap_frac 0.773 0.552
 sleep 4; shot 06-pause
-S1="$(fsize)"; S1="${S1:-0}"
+S1="$(dl_bytes)"; S1="${S1:-0}"
 sleep 8
-S2="$(fsize)"; S2="${S2:-0}"
+S2="$(dl_bytes)"; S2="${S2:-0}"
 shot 06b-pause-diam
-if [ "$S2" -ge "$FULL" ]; then log "pause: TIDAK TERBUKTI (keburu selesai $S2 byte)"
-elif [ "$S1" -gt 0 ] && [ "$S1" = "$S2" ]; then log "pause: BISA (ukuran parsial diam $S1 byte selama 8 dtk, dari total $FULL)"
-else log "pause: TIDAK TERBUKTI (ukuran $S1 -> $S2 byte)"; fi
+if [ "$S1" -gt 0 ] && [ "$S1" = "$S2" ] && [ "$S2" -lt "$FULL" ]; then log "pause: BISA (terunduh diam $S1 byte selama 8 dtk, dari total $FULL)"
+else log "pause: TIDAK TERBUKTI (terunduh $S1 -> $S2 byte)"; fi
 has_text "Dijeda" && log "status Dijeda di UI: BISA" || log "status Dijeda di UI: tidak terdeteksi teks"
 
 # Resume: same button spot, aria-label "Lanjutkan" when paused.
-tap_exact "Lanjutkan" || tap_frac 0.766 0.475
+tap_exact "Lanjutkan" || tap_frac 0.773 0.552
 sleep 10; shot 06c-resume
-A2="$(alloc)"; A2="${A2:-0}"
-if [ "$A2" -gt "$S2" ]; then log "resume: BISA (teralokasi tumbuh $S2 -> $A2 byte)"; else log "resume: TIDAK TERBUKTI (teralokasi $S2 -> $A2 byte)"; fi
+A2="$(dl_bytes)"; A2="${A2:-0}"
+if [ "$A2" -gt "$S2" ]; then log "resume: BISA (terunduh tumbuh $S2 -> $A2 byte)"; else log "resume: TIDAK TERBUKTI (terunduh $S2 -> $A2 byte)"; fi
 
 # ISO at 512 KB/s: completion not required. Pause again so the emulator
 # is not downloading during persistence check; file stays partial.
-tap_exact "Jeda" || tap_frac 0.766 0.475
+tap_exact "Jeda" || tap_frac 0.773 0.552
 sleep 3; shot 07-iso-parsial; dump 07
 adb shell "find /sdcard/Download/IDDM -type f 2>/dev/null" > "$OUT/files.txt" || true
 adb shell "ls -l /sdcard/Download/IDDM/Compressed/ 2>/dev/null" >> "$OUT/files.txt" || true
