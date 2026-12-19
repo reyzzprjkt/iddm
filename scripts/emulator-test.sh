@@ -110,6 +110,20 @@ adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 shot 02-clipboard
 has_text "Tautan terdeteksi" && log "clipboard watch: BISA" || log "clipboard watch: TIDAK MUNCUL (mungkin adb tidak bisa set clipboard / izin)"
 
+# Storage check first (Rizqi: "cek penyimpanannya dulu/limitnya").
+# ISO 795MB + engine preallocates full file -> need >=1.2GB free /sdcard.
+adb shell df -h /data /sdcard > "$OUT/storage.txt" 2>&1 || true
+FREE_KB="$(adb shell df -k /sdcard 2>/dev/null | awk 'NR==2{print $4}' | tr -d '\r')"
+FREE_B=$(( ${FREE_KB:-0} * 1024 ))
+log "penyimpanan emulator: $FREE_B byte bebas di /sdcard (df -h di storage.txt)"
+STORAGE_OK=""
+if [ "$FREE_B" -ge 1288490188 ]; then
+  STORAGE_OK=1; log "penyimpanan: CUKUP untuk ISO 795MB (bebas $FREE_B byte >= 1,2GB)"
+else
+  log "penyimpanan: TIDAK cukup untuk ISO 795MB (bebas $FREE_B byte < 1,2GB) — download ISO dilewati"
+fi
+
+if [ -n "$STORAGE_OK" ]; then
 # Add download via FAB (content-desc "Tambah URL")
 if tap_text "Tambah URL"; then log "tombol tambah: ketemu"; else log "tombol tambah: TIDAK ketemu via accessibility, tap koordinat FAB"; adb shell wm size; adb shell input tap 990 2100; fi
 sleep 2; shot 03-dialog
@@ -176,6 +190,10 @@ adb shell "find /sdcard/Download/IDDM -type f 2>/dev/null" > "$OUT/files.txt" ||
 adb shell "ls -l /sdcard/Download/IDDM/Compressed/ 2>/dev/null" >> "$OUT/files.txt" || true
 log "folder kategori Compressed: $(grep -c "$FILE" "$OUT/files.txt") file ISO parsial tercatat"
 
+else
+  log "download/pause/resume/riwayat ISO: DILEWATI (penyimpanan tidak cukup)"
+fi
+
 # Notifications
 adb shell dumpsys notification --noredact > "$OUT/notifications.txt" 2>/dev/null || true
 grep -q "$PKG" "$OUT/notifications.txt" && log "notifikasi: ADA dari IDDM" || log "notifikasi: tidak ketemu di dumpsys"
@@ -184,7 +202,7 @@ grep -q "$PKG" "$OUT/notifications.txt" && log "notifikasi: ADA dari IDDM" || lo
 adb shell am force-stop "$PKG"; sleep 2
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 6
 shot 08-riwayat; dump 08
-has_text "$FILE" && log "riwayat persisten setelah tutup-buka: BISA" || log "riwayat persisten: TIDAK TERDETEKSI (cek screenshot)"
+if [ -z "$STORAGE_OK" ]; then log "riwayat persisten: DILEWATI (penyimpanan tidak cukup)"; elif has_text "$FILE"; then log "riwayat persisten setelah tutup-buka: BISA"; else log "riwayat persisten: TIDAK TERDETEKSI (cek screenshot)"; fi
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 log "SELESAI"
 cat "$RES"
