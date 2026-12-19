@@ -13,6 +13,11 @@
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
 }
+/* WebView Tauri Android: inset bawah sering 0 padahal navbar sistem
+   menimpa konten — beri lantai minimum khusus perangkat sentuh. */
+@media (pointer: coarse) {
+  :root { --sab: max(env(safe-area-inset-bottom, 0px), 44px); }
+}
 [data-theme="light"] {
   --primary: var(--primary-raw);
   --primary-ink: var(--accent-ink);
