@@ -79,6 +79,10 @@ jobs:
           echo "NDK_HOME=$NDK_HOME"
           test -d "$NDK_HOME"
           bun run tauri android init
+          # tauri android init scaffolds TEMPLATE launcher icons and never
+          # copies src-tauri/icons/android (run8: generic orange/blue icon
+          # in drawer). Overwrite generated res with our blue chevron set.
+          cp -r src-tauri/icons/android/. src-tauri/gen/android/app/src/main/res/
       # v0.1.0 shipped an UNSIGNED apk (Android refuses to install it).
       # The generated gen/android project is gitignored, so signing is
       # injected here from secrets. Fail hard if they are missing:

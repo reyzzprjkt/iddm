@@ -41,6 +41,10 @@ jobs:
         run: |
           test -d "$NDK_HOME"
           bun run tauri android init
+          # tauri android init scaffolds TEMPLATE launcher icons and never
+          # copies src-tauri/icons/android (run8: generic orange/blue icon
+          # in drawer). Overwrite generated res with our blue chevron set.
+          cp -r src-tauri/icons/android/. src-tauri/gen/android/app/src/main/res/
       - name: Build debug APK x86_64 (test only)
         run: bun run tauri android build --apk --debug --target x86_64
       - name: Enable KVM
