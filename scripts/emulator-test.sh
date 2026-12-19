@@ -8,7 +8,7 @@ mkdir -p "$OUT"
 RES="$OUT/results.txt"
 : > "$RES"
 PKG="id.reyzzprjkt.iddm"
-URL="https://github.com/reyzzprjkt/iddm/releases/download/v0.1.5/IDDM_0.1.5_x64-setup.exe"
+URL="https://github.com/reyzzprjkt/iddm/releases/download/v0.1.5/app-universal-release.apk"
 log(){ echo "$1" | tee -a "$RES"; }
 shot(){ adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
 dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui.xml > "$OUT/ui-$1.xml" 2>/dev/null; }
@@ -129,17 +129,17 @@ if ! tap_exact "Unduh Sekarang"; then
   fi
 fi
 sleep 5; shot 05-download-jalan; dump 05
-has_text "IDDM_0.1.5" && log "download muncul di daftar: BISA" || log "download di daftar: TIDAK TERDETEKSI (cek screenshot)"
+has_text "app-universal-release.apk" && log "download muncul di daftar: BISA" || log "download di daftar: TIDAK TERDETEKSI (cek screenshot)"
 
 # Pause then resume if buttons exist (content-desc Jeda/Lanjutkan)
 if tap_text "Jeda"; then sleep 3; shot 06-pause; log "pause: tombol ketemu+ditekan"
   if tap_text "Lanjutkan"; then sleep 3; log "resume: tombol ketemu+ditekan"; else log "resume: tombol TIDAK ketemu"; fi
 else log "pause/resume: tombol TIDAK ketemu (mungkin download keburu selesai)"; fi
 
-# Wait for completion: file in category folder (exe -> Programs)
+# Wait for completion: file in category folder (apk -> Programs)
 DONE=""
 for i in $(seq 1 30); do
-  if adb shell "ls /sdcard/Download/IDDM/Programs/ 2>/dev/null" | grep -q "IDDM_0.1.5"; then DONE=1; break; fi
+  if adb shell "ls /sdcard/Download/IDDM/Programs/ 2>/dev/null" | grep -q "app-universal-release.apk"; then DONE=1; break; fi
   sleep 5
 done
 shot 07-selesai; dump 07
@@ -149,7 +149,7 @@ adb shell "ls -l /sdcard/Download/IDDM/Programs/ 2>/dev/null" >> "$OUT/files.txt
 # Not bare has_text "Selesai": the filter chip alone false-positived last
 # run. Require the filename in UI AND a second exact "Selesai" node
 # (chip + finished-card status), file-in-folder above is primary proof.
-if has_text "IDDM_0.1.5" && [ "$(count_exact "Selesai")" -ge 2 ]; then log "status Selesai di UI (nama file + status kartu): BISA"; else log "status Selesai di UI: TIDAK TERBUKTI (nama file/status kartu tidak lengkap)"; fi
+if has_text "app-universal-release.apk" && [ "$(count_exact "Selesai")" -ge 2 ]; then log "status Selesai di UI (nama file + status kartu): BISA"; else log "status Selesai di UI: TIDAK TERBUKTI (nama file/status kartu tidak lengkap)"; fi
 
 # Notifications
 adb shell dumpsys notification --noredact > "$OUT/notifications.txt" 2>/dev/null || true
@@ -159,7 +159,7 @@ grep -q "$PKG" "$OUT/notifications.txt" && log "notifikasi: ADA dari IDDM" || lo
 adb shell am force-stop "$PKG"; sleep 2
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 6
 shot 08-riwayat; dump 08
-has_text "IDDM_0.1.5" && log "riwayat persisten setelah tutup-buka: BISA" || log "riwayat persisten: TIDAK TERDETEKSI (cek screenshot)"
+has_text "app-universal-release.apk" && log "riwayat persisten setelah tutup-buka: BISA" || log "riwayat persisten: TIDAK TERDETEKSI (cek screenshot)"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 log "SELESAI"
 cat "$RES"
