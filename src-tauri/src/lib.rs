@@ -60,6 +60,22 @@ fn update_settings(state: State<AppState>, settings: Settings) {
     state.manager.update_settings(settings);
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LogInfo {
+    path: String,
+    text: String,
+}
+
+/// 200 baris log terakhir + path file, untuk tombol Salin log.
+#[tauri::command]
+fn get_log(state: State<AppState>) -> LogInfo {
+    LogInfo {
+        path: state.manager.log.path().to_string_lossy().into_owned(),
+        text: state.manager.log.tail(200),
+    }
+}
+
 #[tauri::command]
 fn open_download_folder(
     state: State<AppState>,
@@ -75,7 +91,10 @@ fn open_download_folder(
     std::fs::create_dir_all(&dl.dir).ok();
     tauri_plugin_opener::OpenerExt::opener(&app)
         .open_path(dl.dir, None::<&str>)
-        .map_err(|e| e.to_string())
+        .map_err(|e| {
+            state.manager.log.error(&format!("buka folder gagal: {e}"));
+            e.to_string()
+        })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -127,7 +146,8 @@ pub fn run() {
             resume_all,
             get_settings,
             update_settings,
-            open_download_folder
+            open_download_folder,
+            get_log
         ])
         .run(tauri::generate_context!())
         .expect("error while running IDDM");

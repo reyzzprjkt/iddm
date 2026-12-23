@@ -2,6 +2,7 @@
 //! [`engine`], queueing + persistence in [`manager`]. No Tauri dependency
 //! here so the engine is testable (and reusable) on its own.
 
+pub mod applog;
 pub mod engine;
 pub mod manager;
 

@@ -5,6 +5,7 @@
 //! survive closing the app: on load, anything that was downloading comes
 //! back as paused with its segments intact.
 
+use crate::applog::{host_of, AppLog};
 use crate::engine::{self, Control, Outcome, RateLimiter};
 use crate::{filename_from_url, sanitize_filename, Category, Download, Settings, Status};
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,7 @@ struct Inner {
 }
 
 pub struct Manager {
+    pub log: Arc<AppLog>,
     inner: Mutex<Inner>,
     data_dir: PathBuf,
     limiter: Arc<RateLimiter>,
@@ -46,7 +48,7 @@ impl Manager {
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
-        let downloads = state
+        let downloads: Vec<Arc<Mutex<Download>>> = state
             .downloads
             .into_iter()
             .map(|mut d| {
@@ -58,7 +60,14 @@ impl Manager {
             })
             .collect();
         let limiter = Arc::new(RateLimiter::new(state.settings.speed_limit_bps));
+        let log = Arc::new(AppLog::new(&data_dir));
+        log.info(&format!(
+            "IDDM v{} mulai ({} unduhan tersimpan)",
+            env!("CARGO_PKG_VERSION"),
+            downloads.len()
+        ));
         Arc::new(Manager {
+            log,
             inner: Mutex::new(Inner {
                 downloads,
                 settings: state.settings,
@@ -109,6 +118,8 @@ impl Manager {
     ) -> Result<Download, String> {
         let url = url.trim().to_string();
         if !(url.starts_with("http://") || url.starts_with("https://")) {
+            self.log
+                .error("tambah unduhan ditolak: URL bukan http/https");
             return Err("URL harus diawali http:// atau https://".into());
         }
         let settings = self.settings();
@@ -148,6 +159,13 @@ impl Manager {
             .unwrap()
             .downloads
             .push(Arc::new(Mutex::new(dl)));
+        self.log.info(&format!(
+            "unduhan ditambah: {} dari {} ({} koneksi{})",
+            snapshot.filename,
+            host_of(&snapshot.url),
+            snapshot.connections,
+            if start_now { "" } else { ", masuk antrian" }
+        ));
         self.save();
         self.emit(true);
         self.schedule();
@@ -175,6 +193,7 @@ impl Manager {
                 d.status = Status::Paused;
                 d.speed_bps = 0;
                 d.held = false;
+                self.log.info(&format!("dijeda: {}", d.filename));
             }
         }
         self.save();
@@ -189,6 +208,7 @@ impl Manager {
                 d.status = Status::Queued;
                 d.held = false;
                 d.error = None;
+                self.log.info(&format!("dilanjutkan: {}", d.filename));
             }
         }
         self.save();
@@ -297,6 +317,14 @@ impl Manager {
             .insert(id.clone(), control.clone());
         self.emit(true);
 
+        {
+            let d = dl.lock().unwrap();
+            self.log.info(&format!(
+                "mengunduh: {} dari {}",
+                d.filename,
+                host_of(&d.url)
+            ));
+        }
         let manager = self.clone();
         std::thread::spawn(move || {
             let progress_manager = manager.clone();
@@ -306,7 +334,12 @@ impl Manager {
             };
             let result = engine::download(&dl, &control, &manager.limiter, &on_progress);
             match result {
-                Ok(Outcome::Done) => {}
+                Ok(Outcome::Done) => {
+                    let d = dl.lock().unwrap();
+                    manager
+                        .log
+                        .info(&format!("selesai: {} ({} byte)", d.filename, d.downloaded));
+                }
                 Ok(Outcome::Paused) => {
                     let mut d = dl.lock().unwrap();
                     if d.status == Status::Downloading {
@@ -318,6 +351,7 @@ impl Manager {
                     let mut d = dl.lock().unwrap();
                     if d.status == Status::Downloading {
                         d.status = Status::Error;
+                        manager.log.error(&format!("gagal: {} — {}", d.filename, e));
                         d.error = Some(e);
                     }
                 }

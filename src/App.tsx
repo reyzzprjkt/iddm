@@ -37,6 +37,7 @@ const I = {
   sun: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>,
   gauge: <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 14a8 8 0 1 1 16 0" /><path d="M12 14l4-4" /><path d="M2 18h20" /></svg>,
   bolt: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6z" /></svg>,
+  copy: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>,
   db: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></svg>,
 };
 
@@ -484,7 +485,7 @@ export default function App() {
 
           {view === 'settings' ? (
             <SettingsPage t={t} eff={eff} update={updateSettings} onPickFolder={pickFolder}
-              onToggleNotifications={toggleNotifications} />
+              onToggleNotifications={toggleNotifications} showToast={showToast} />
           ) : (
             <>
               {showStats && (
@@ -703,13 +704,36 @@ function AddDialog({ t, initialUrl, defaultConnections, onClose, onSubmit }: {
 }
 
 /* ================= Pengaturan ================= */
-function SettingsPage({ t, eff, update, onPickFolder, onToggleNotifications }: {
+function SettingsPage({ t, eff, update, onPickFolder, onToggleNotifications, showToast }: {
   t: Dict; eff: Settings;
   update: (patch: Partial<Settings>) => void;
   onPickFolder: () => void;
   onToggleNotifications: (on: boolean) => void;
+  showToast: (msg: string) => void;
 }) {
   const preset = ACCENT_PRESETS.find((p) => p.hex === eff.accent.toLowerCase());
+  const [logPath, setLogPath] = useState('');
+  useEffect(() => {
+    if (!isTauri) { setLogPath('iddm.log'); return; }
+    invoke<{ path: string; text: string }>('get_log')
+      .then((l) => setLogPath(l.path))
+      .catch(() => { /* path tetap kosong */ });
+  }, []);
+  const copyLog = async () => {
+    try {
+      const text = isTauri
+        ? (await invoke<{ path: string; text: string }>('get_log')).text
+        : '2026-12-23 09:11:03 UTC [INFO] IDDM mulai (mode demo)';
+      if (!text.trim()) { showToast(t.logEmpty); return; }
+      if (isTauri) {
+        const { writeText } = await import('@tauri-apps/plugin-clipboard-manager');
+        await writeText(text);
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
+      showToast(t.logCopied);
+    } catch (e) { showToast(t.errorGeneric(String(e))); }
+  };
   return (
     <div className="settings">
       <section className="set-card">
@@ -814,6 +838,17 @@ function SettingsPage({ t, eff, update, onPickFolder, onToggleNotifications }: {
             aria-label={t.notifications} onClick={() => onToggleNotifications(!eff.notifications)}><i /></button>
         </div>
         <div className="hint" style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>{t.savedAuto}</div>
+      </section>
+
+      <section className="set-card">
+        <h3>{t.setLog}</h3>
+        <div className="set-row" style={{ borderTop: 0, paddingTop: 0 }}>
+          <div className="grow">
+            <div className="d">{t.logHint}</div>
+            {logPath && <div className="d" style={{ marginTop: 4, wordBreak: 'break-all' }}>{logPath}</div>}
+          </div>
+          <button className="btn" onClick={copyLog}>{I.copy}{t.copyLog}</button>
+        </div>
       </section>
     </div>
   );
